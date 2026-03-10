@@ -1,0 +1,8 @@
+build/
+bin/
+obj/
+.vscode/
+*.o
+*.a
+*.so
+.DS_Store

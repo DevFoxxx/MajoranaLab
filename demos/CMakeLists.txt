@@ -1,0 +1,4 @@
+add_subdirectory(ProjectileMotion)
+add_subdirectory(UniformCircularMotion)
+add_subdirectory(UAM)
+add_subdirectory(UACM)
