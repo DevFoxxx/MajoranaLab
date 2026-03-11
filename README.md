@@ -1,5 +1,10 @@
 # ⚛️ MajoranaLab
 
+[![C++](https://img.shields.io/badge/C++-20-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)
+[![Status](https://img.shields.io/badge/Status-Active-success?style=for-the-badge)]()
+[![Dependencies](https://img.shields.io/badge/dependencies-SFML%20%7C%20FTXUI%20%7C%20GTest-blue?style=for-the-badge)]()
+
 > *"The world is made of reality, not appearances."*  
 > — Ettore Majorana
 
@@ -32,18 +37,37 @@ Example:
   ⭕  Uniform Circular Motion
   🌀  Uniformly Accelerated Circular Motion
   📐  Velocity and Acceleration in 2D
+  🚀  Newton's Second Law — F = m·a
+  🌊  Simple Harmonic Motion (intro)
   ❌  Quit
 ```
 
+**Direct demo integration** — from any handbook topic that has an associated demo, you can launch it directly by pressing a key (e.g., `d`). This connects theory and simulation seamlessly.
+
 ### `demos/` — Interactive simulations
 
-Visual simulations where you can tune parameters in real time and observe
-how the physics changes. Each demo shows live equations alongside the animation.
+Visual simulations where you can tune parameters in real time and observe how the physics changes. Each demo shows live equations alongside the animation.
+
+- **ProjectileMotion** — classic parabolic trajectories
+- **UniformCircularMotion** — centripetal force, radius, speed control
+- **SpringOscillator** — Hooke's law, energy conservation, phase space
+- **NewtonsCradle** — momentum and energy conservation in collisions
+- **InclinedPlane** — gravity decomposition, friction, motion down a slope
+
+More demos are planned as the project evolves.
 
 ### `core/` — C++ physics library
 
 Header-only library implementing classical mechanics from scratch.
 No graphics, no external dependencies — just C++20 and the standard library.
+
+The library now includes a comprehensive **dynamics** module covering:
+- Newton's three laws
+- Weight, normal force, friction
+- Inclined plane problems
+- Hooke's law and springs
+- Work and kinetic energy
+- Simple harmonic motion (intro)
 
 ---
 
@@ -71,7 +95,7 @@ Google Test and FTXUI are fetched automatically on first build — no manual ins
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/yourusername/MajoranaLab.git
+git clone https://github.com/DevFoxxx/MajoranaLab.git
 cd MajoranaLab
 ```
 
@@ -102,15 +126,18 @@ All binaries end up in `build/`.
 **Navigation:**
 - `↑` `↓` — move between topics
 - `Enter` — open a topic
+- `d` — launch the associated demo (if available)
 - `q` or `Esc` — go back / quit
 
 **Direct open from terminal:**
 ```bash
 ./build/handbook/majorana-handbook show projectile_motion
 ./build/handbook/majorana-handbook show uniform_circular_motion
+./build/handbook/majorana-handbook show spring_hooke
 ```
 
 ---
+
 ## 🧪 Running the tests
 
 ```bash
@@ -123,7 +150,10 @@ Run a specific test suite:
 ./build/tests/test_PlaneMotion
 ./build/tests/test_PlaneMotion --gtest_filter="Projectile*"
 ./build/tests/test_PlaneMotion --gtest_filter="UCM*"
+./build/tests/test_Dynamics          # dynamics module tests
 ```
+
+The dynamics tests cover all new functionality: forces, Newton's laws, weight, friction, inclined plane, springs, SHM, and rigid body integration.
 
 ---
 
@@ -163,9 +193,9 @@ cmake --build build --parallel
 | — | Uniform Circular Motion | ✅ Done |
 | — | Uniformly Accelerated Circular Motion | ✅ Done |
 | — | Velocity and Acceleration in 2D | ✅ Done |
-| — | Newton's Laws | ⏳ Planned |
-| — | Work and Energy | ⏳ Planned |
-| — | Oscillators | ⏳ Planned |
+| — | Newton's Laws (Dynamics) | ✅ Done |
+| — | Work and Energy | ✅ Done |
+| — | Oscillators (SHM) | ✅ Done |
 | — | Gravitation and Orbits | ⏳ Planned |
 | — | Electromagnetism | ⏳ Planned |
 
@@ -175,23 +205,23 @@ cmake --build build --parallel
 |------|--------|
 | Projectile Motion | ✅ Done |
 | Uniform Circular Motion | ✅ Done |
-| Spring Oscillator | ⏳ Planned |
-| Free Fall comparator | ⏳ Planned |
+| Spring Oscillator | ✅ Done |
+| Newton's Cradle | ✅ Done |
+| Inclined Plane | ✅ Done |
+| Free Fall comparator | ✅ Done |
 | Double Pendulum | ⏳ Planned |
 | Orbital Mechanics | ⏳ Planned |
 
 ---
-## 🗺️ Roadmap: The Path to Quantum Reality
 
-MajoranaLab is structured to evolve following the historical and complexity tiers of physics.
+## 🏛️ Phase I: Classical Mechanics (Current)
 
-### 🏛️ Phase I: Classical Mechanics (Current)
 | Topic | Handbook | Demo | Status |
 | :--- | :---: | :---: | :--- |
 | Kinematics (Projectile, Circular) | ✅ | ✅ | Done |
-| Newton's Laws & Dynamics | ⏳ | ⏳ | In Progress |
-| Work, Energy & Conservation | ⏳ | ⏳ | Planned |
-| Oscillators & Waves | ⏳ | ⏳ | Planned |
+| Newton's Laws & Dynamics | ✅ | ✅ | Done |
+| Work, Energy & Conservation | ✅ | ⏳ | In Progress |
+| Oscillators & Waves | ✅ | ✅ | Done |
 
 ### 🌌 Phase II: Gravity & Thermodynamics
 | Topic | Handbook | Demo | Status |
@@ -214,7 +244,9 @@ MajoranaLab is structured to evolve following the historical and complexity tier
 | Wave-Particle Duality | 📅 | 📅 | Concept |
 | Schrödinger Equation (1D/3D) | 📅 | 📅 | Concept |
 | Quantum Computing Basics | 📅 | ❌ | Concept |
+
 ---
+
 ## 📁 Project structure
 
 ```
@@ -223,21 +255,28 @@ MajoranaLab/
 ├── core/                        # Header-only C++ physics library
 │   ├── math/                    #   Vec2.hpp, Vec3.hpp
 │   ├── kinematics/              #   Particle.hpp, Integrator.hpp, PlaneMotion.hpp
-│   ├── dynamics/                #   Forces, Torques
+│   ├── dynamics/                #   Force.hpp, NewtonLaws.hpp, Weight.hpp,
+│   │                             #   Friction.hpp, InclinedPlane.hpp, Spring.hpp,
+│   │                             #   RigidBody2D.hpp
 │   ├── quantum/                 #   (Planned) Wavefunctions, Complex Math
 │   ├── relativity/              #   (Planned) Lorentz transforms
 │
 ├── demos/                       # SFML interactive simulations
 │   ├── ProjectileMotion/
-│   └── UniformCircularMotion/
+│   ├── UniformCircularMotion/
+│   ├── SpringOscillator/
+│   ├── NewtonsCradle/
+│   └── InclinedPlane/
 │
 ├── handbook/                    # FTXUI terminal manual
-│   ├── chapters/                #   one .hpp file per topic
+│   ├── chapters/                #   kinematics.hpp, dynamics.hpp, ...
 │   ├── Topic.hpp
 │   ├── TopicRegistry.hpp
 │   └── main.cpp
 │
 ├── tests/                       # Google Test unit tests
+│   ├── test_PlaneMotion.cpp
+│   └── test_Dynamics.cpp        # tests for dynamics module
 │
 ├── .github/workflows/ci.yml     # GitHub Actions CI
 ├── CMakeLists.txt

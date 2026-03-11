@@ -1,4 +1,7 @@
 add_subdirectory(ProjectileMotion)
-add_subdirectory(UniformCircularMotion)
 add_subdirectory(UAM)
+add_subdirectory(UniformCircularMotion)
 add_subdirectory(UACM)
+add_subdirectory(InclinedPlane)
+add_subdirectory(NewtonsCradle)
+add_subdirectory(SpringOscillator)
