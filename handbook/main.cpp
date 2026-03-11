@@ -29,27 +29,26 @@ static void launchDemo(const std::string& demo_binary) {
 static Element renderHeader() {
     return vbox(
         hbox(
-            text(" A  ") | color(Color::Cyan),
-            text("MajoranaLab") | bold | color(Color::White),
-            text("  --  Physics Handbook") | color(Color::GrayLight)
+            text(" MajoranaLab") | bold | color(Color::Cyan),
+            text("  --  Physics Handbook") | color(Color::White)
         ),
-        text(" Inspired by Ettore Majorana (1906-1938?)") | color(Color::GrayDark),
-        separator()
+        text(" Inspired by Ettore Majorana (1906-1938?)") | color(Color::BlueLight),
+        separator() | color(Color::Cyan)
     );
 }
 
 static Element renderFormula(const Formula& f) {
     return vbox(
-        hbox(text("  * ") | color(Color::Yellow),
-             text(f.name) | bold | color(Color::Yellow)),
+        hbox(text("  * ") | color(Color::Cyan),
+             text(f.name) | bold | color(Color::White)),
         vbox(
-            hbox(text("  Formula:    ") | color(Color::GrayLight),
+            hbox(text("  Formula:    ") | color(Color::BlueLight),
                  text(f.expression) | color(Color::Cyan) | bold),
-            hbox(text("  Units:      ") | color(Color::GrayLight),
-                 text(f.units) | color(Color::Green)),
-            text("  Derivation: ") | color(Color::GrayLight),
-            text("    " + f.derivation) | color(Color::White)
-        ) | border,
+            hbox(text("  Units:      ") | color(Color::BlueLight),
+                 text(f.units) | color(Color::White)),
+            text("  Derivation: ") | color(Color::BlueLight),
+            text("    " + f.derivation) | color(Color::GrayLight)
+        ) | border | color(Color::Cyan),
         text("")
     );
 }
@@ -57,7 +56,7 @@ static Element renderFormula(const Formula& f) {
 void showTopic(const Topic& topic) {
     auto screen = ScreenInteractive::Fullscreen();
 
-    bool has_demo     = !topic.demo_binary.empty();
+    bool has_demo      = !topic.demo_binary.empty();
     bool demo_launched = false;
 
     auto btn_back = Button("  <- Back  ", screen.ExitLoopClosure());
@@ -108,7 +107,10 @@ void showTopic(const Topic& topic) {
         }
         content.push_back(hbox(std::move(bar)));
 
-        return vbox(std::move(content)) | border;
+        return vbox(std::move(content))
+            | border | color(Color::Cyan)
+            | bgcolor(Color::Black)
+            | color(Color::White);
     });
 
     auto catch_ev = CatchEvent(renderer, [&](Event ev) {
@@ -125,59 +127,111 @@ void showTopic(const Topic& topic) {
 }
 
 void runMainMenu(const TopicRegistry& reg) {
-    auto screen = ScreenInteractive::Fullscreen();
-    const auto& topics = reg.all();
+    bool keep_running = true;
+    while (keep_running) {
+        auto screen = ScreenInteractive::Fullscreen();
 
-    std::vector<std::string> entries;
-    for (const auto& t : topics) {
-        std::string e = "  " + t.icon + "  " + t.title;
-        if (!t.demo_binary.empty()) e += "  [demo]";
-        entries.push_back(e);
-    }
-    entries.push_back("  X  Quit");
+        struct MenuEntry {
+            enum Type { Header, Topic, Quit } type;
+            std::string label;
+            const majorana::handbook::Topic* topic;
+        };
 
-    int  selected = 0;
-    bool quit     = false;
-    auto menu     = Menu(&entries, &selected);
+        std::vector<MenuEntry> entries;
+        for (const auto& ch : reg.chapters()) {
+            entries.emplace_back(MenuEntry{MenuEntry::Header, ch.title, nullptr});
+            for (const auto& t : ch.topics) {
+                std::string lbl = "  " + t.title;
+                if (!t.demo_binary.empty()) lbl += "  [demo]";
+                entries.emplace_back(MenuEntry{MenuEntry::Topic, lbl, &t});
+            }
+        }
+        entries.emplace_back(MenuEntry{MenuEntry::Quit, "  X  Quit", nullptr});
 
-    auto component = CatchEvent(menu, [&](Event ev) {
-        if (ev == Event::Return) {
-            if (selected < (int)topics.size()) {
-                screen.ExitLoopClosure()();
-                showTopic(topics[selected]);
+        auto find_selectable = [&](int start, int dir) -> int {
+            int n = (int)entries.size();
+            for (int i = start; i >= 0 && i < n; i += dir)
+                if (entries[i].type != MenuEntry::Header) return i;
+            return -1;
+        };
+
+        int  selected     = find_selectable(0, 1);
+        if (selected == -1) selected = 0;
+
+        bool quit = false;
+        const Topic* topic_to_open = nullptr;
+
+        auto renderer = Renderer([&]() -> Element {
+            Elements lines;
+            for (size_t i = 0; i < entries.size(); ++i) {
+                const auto& e = entries[i];
+                if (e.type == MenuEntry::Header) {
+                    lines.push_back(text(e.label) | color(Color::GrayDark) | bold);
+                } else {
+                    auto line = text(e.label);
+                    if ((int)i == selected)
+                        line = line | color(Color::Cyan) | inverted;
+                    else
+                        line = line | color(Color::White);
+                    lines.push_back(line);
+                }
+            }
+            return vbox({
+                renderHeader(),
+                text("  arrows: navigate  |  Enter: open  |  D: launch demo  |  q: quit")
+                    | color(Color::GrayDark),
+                separator(),
+                vbox(lines) | yframe | vscroll_indicator | size(HEIGHT, LESS_THAN, 40),
+                separator(),
+                text("  [demo] = interactive simulation available") | color(Color::GrayDark)
+            }) | border | bgcolor(Color::Black);
+        });
+
+        renderer |= CatchEvent([&](Event ev) {
+            if (ev == Event::ArrowUp) {
+                int ni = find_selectable(selected - 1, -1);
+                if (ni != -1) selected = ni;
                 return true;
             }
-            quit = true;
-            screen.ExitLoopClosure()();
-            return true;
-        }
-        if (ev == Event::Character('d') &&
-            selected < (int)topics.size() &&
-            !topics[selected].demo_binary.empty())
-        {
-            launchDemo(topics[selected].demo_binary);
-            return true;
-        }
-        if (ev == Event::Character('q') || ev == Event::Escape) {
-            quit = true; screen.ExitLoopClosure()(); return true;
-        }
-        return false;
-    });
+            if (ev == Event::ArrowDown) {
+                int ni = find_selectable(selected + 1, 1);
+                if (ni != -1) selected = ni;
+                return true;
+            }
+            if (ev == Event::Return) {
+                const auto& e = entries[selected];
+                if (e.type == MenuEntry::Topic) {
+                    topic_to_open = e.topic;
+                    screen.ExitLoopClosure()();
+                } else if (e.type == MenuEntry::Quit) {
+                    quit = true;
+                    screen.ExitLoopClosure()();
+                }
+                return true;
+            }
+            if (ev == Event::Character('d') || ev == Event::Character('D')) {
+                const auto& e = entries[selected];
+                if (e.type == MenuEntry::Topic && e.topic && !e.topic->demo_binary.empty())
+                    launchDemo(e.topic->demo_binary);
+                return true;
+            }
+            if (ev == Event::Character('q') || ev == Event::Character('Q')
+                || ev == Event::Escape) {
+                quit = true;
+                screen.ExitLoopClosure()();
+                return true;
+            }
+            return false;
+        });
 
-    auto renderer = Renderer(component, [&]() -> Element {
-        return vbox(
-            renderHeader(),
-            text("  arrows: navigate  |  Enter: open  |  D: launch demo  |  q: quit")
-                | color(Color::GrayDark),
-            separator(),
-            menu->Render() | frame | flex,
-            separator(),
-            text("  [demo] = interactive simulation available") | color(Color::GrayDark)
-        ) | border;
-    });
+        screen.Loop(renderer);
 
-    screen.Loop(renderer);
-    if (!quit) runMainMenu(reg);
+        if (quit) {
+            keep_running = false;
+        } else if (topic_to_open) {
+            showTopic(*topic_to_open);
+        }
+    }
 }
 
 int main(int argc, char* argv[]) {

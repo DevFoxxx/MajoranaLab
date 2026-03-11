@@ -1,3 +1,4 @@
+#include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/ProjectileMotion/main.cpp
 //
@@ -288,10 +289,19 @@ int main() {
 
     // ── Font ─────────────────────────────────────────────────
     sf::Font font;
-    bool hasFont = font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf");
-    if (!hasFont)
-        font.loadFromFile("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf");
-
+    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
+        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
+            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
+                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
+                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
+                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
+                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
+                        }
+                    }
+                }
+            }
+        }
+    }
     // ── Camera: 1 pixel = 2 meters, origin at bottom-left ────
     float scale = 4.0f;                // px/m — zoom
     Camera cam{ 60.f, H - 60.f, scale };

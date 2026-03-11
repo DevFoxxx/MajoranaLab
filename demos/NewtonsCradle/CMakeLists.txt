@@ -1,5 +1,3 @@
-find_package(SFML 2.5 REQUIRED COMPONENTS graphics window system)
-
 add_executable(newtons_cradle_demo main.cpp)
 
 target_include_directories(newtons_cradle_demo PRIVATE

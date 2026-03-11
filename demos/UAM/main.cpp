@@ -1,3 +1,4 @@
+#include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/UAM/main.cpp
 //
@@ -260,8 +261,24 @@ int main() {
     window.setFramerateLimit(60);
 
     sf::Font font;
-    if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"))
-        font.loadFromFile("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf");
+    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
+        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
+            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
+                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
+                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
+                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
+                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Camera cam;
+    cam.offsetX = W / 2.0f;
+    cam.offsetY = 80.0f;
+    cam.scale   = 5.0f;
 
     float scale = 5.0f;
     float topY  = 80.0f;

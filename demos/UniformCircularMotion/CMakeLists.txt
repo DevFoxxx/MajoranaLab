@@ -1,5 +1,3 @@
-find_package(SFML 2.5 COMPONENTS graphics window system REQUIRED)
-
 add_executable(ucm_demo main.cpp)
 
 target_link_libraries(ucm_demo PRIVATE

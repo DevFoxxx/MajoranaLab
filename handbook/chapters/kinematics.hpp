@@ -27,7 +27,7 @@ inline std::vector<Topic> kinematicsTopics() {
     topics.push_back({
         "projectile_motion",
         "Projectile Motion",
-        "🎯",
+        "",  // no emoji
         "A body launched with speed v₀ at angle θ. "
         "Horizontal motion is uniform (no air resistance), "
         "vertical is free fall. The two components are independent.",
@@ -61,7 +61,7 @@ inline std::vector<Topic> kinematicsTopics() {
     topics.push_back({
         "uniformly_accelerated_motion",
         "Uniformly Accelerated Motion",
-        "⚡",
+        "",
         "Motion with a constant acceleration vector 'a'. "
         "The velocity vector changes linearly over time.",
         {
@@ -89,7 +89,7 @@ inline std::vector<Topic> kinematicsTopics() {
     topics.push_back({
         "uniform_circular_motion",
         "Uniform Circular Motion",
-        "⭕",
+        "",
         "Constant speed on a circle of radius R. "
         "Acceleration is purely centripetal (changing direction only).",
         {
@@ -119,7 +119,7 @@ inline std::vector<Topic> kinematicsTopics() {
     topics.push_back({
         "uniformly_accelerated_circular_motion",
         "Uniformly Accelerated Circular Motion",
-        "🌀",
+        "",
         "Circular motion with constant angular acceleration α. "
         "The object changes both its rotation speed and direction.",
         {
@@ -149,7 +149,7 @@ inline std::vector<Topic> kinematicsTopics() {
     topics.push_back({
         "velocity_acceleration_2d",
         "Velocity and Acceleration in 2D",
-        "📐",
+        "",
         "General motion in the plane. Acceleration is decomposed "
         "into tangential and centripetal components along the path.",
         {

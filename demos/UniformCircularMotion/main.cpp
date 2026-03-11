@@ -1,3 +1,4 @@
+#include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/UniformCircularMotion/main.cpp
 //
@@ -262,14 +263,24 @@ int main() {
     bool isFullscreen = false;
 
     sf::Font font;
-    bool hasFont = font.loadFromFile(
-        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf");
-    if (!hasFont)
-        font.loadFromFile(
-            "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf");
+    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
+        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
+            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
+                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
+                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
+                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
+                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
+                        }
+                    }
+                }
+            }
+        }
+    }
 
-    // Camera centered on screen
-    Camera cam{ W / 2.0f, H / 2.0f, 5.0f }; // 5 px/m
+    Camera cam; 
+    cam.cx = window.getSize().x / 2.0f;
+    cam.cy = window.getSize().y / 2.0f;
+    cam.scale = 6.0f;
 
     // Parameters
     float R     = 40.0f;   // meters

@@ -5,18 +5,23 @@
 [![Status](https://img.shields.io/badge/Status-Active-success?style=for-the-badge)]()
 [![Dependencies](https://img.shields.io/badge/dependencies-SFML%20%7C%20FTXUI%20%7C%20GTest-blue?style=for-the-badge)]()
 
+![handbook](img1.png)
+![chapter](img2.png)
+![demo_example](img3.png)
+![demo_example](img4.png)
+
 > *"The world is made of reality, not appearances."*  
 > — Ettore Majorana
 
 **MajoranaLab** is an ambitious, long-term project to map the entire landscape of physics—from classical kinematics to the counter-intuitive world of Quantum Mechanics—into a unified C++ framework. It is a bridge between rigorous mathematical theory and real-time computation.
+
 It combines three things in one repository:
 
 - **A C++ physics library** — header-only, built from scratch, no external dependencies
 - **Interactive 2D simulations** — visual demos built with SFML
 - **A terminal physics manual** — navigate topics, formulas and derivations from the command line
 
-The project grows alongside the study of phisycs — every concept studied becomes
-code in the library, a page in the handbook, and a visual demo.
+The project grows alongside the study of physics — every concept studied becomes code in the library, a page in the handbook, and a visual demo.
 
 ---
 
@@ -25,49 +30,51 @@ code in the library, a page in the handbook, and a visual demo.
 ### `majorana-handbook` — Terminal manual
 
 An interactive TUI (terminal user interface) built with [FTXUI](https://github.com/ArthurSonzogni/FTXUI).  
-Browse physics topics, read formulas with derivations, search by keyword.
-
-Example:
+Browse physics topics organized by chapter, read formulas with derivations, and launch demos directly from the topic page.
 
 ```
-⚛  MajoranaLab  --  Physics Handbook
+ MajoranaLab  --  Physics Handbook
 ──────────────────────────────────────
-  🎯  Projectile Motion
-  ⚡  Uniformly Accelerated Motion
-  ⭕  Uniform Circular Motion
-  🌀  Uniformly Accelerated Circular Motion
-  📐  Velocity and Acceleration in 2D
-  🚀  Newton's Second Law — F = m·a
-  🌊  Simple Harmonic Motion (intro)
-  ❌  Quit
+Chapter I — Kinematics: The Geometry of Motion
+  Projectile Motion                    [demo]
+  Uniformly Accelerated Motion         [demo]
+  Uniform Circular Motion              [demo]
+  Uniformly Accelerated Circular Motion[demo]
+  Velocity and Acceleration in 2D
+
+Chapter II — Dynamics: Forces and Newton's Laws
+  Newton's First Law — Inertia
+  Newton's Second Law — F = m·a
+  ...
+  Work & Kinetic Energy                [demo]
+  Simple Harmonic Motion               [demo]
 ```
 
-**Direct demo integration** — from any handbook topic that has an associated demo, you can launch it directly by pressing a key (e.g., `d`). This connects theory and simulation seamlessly.
+**Direct demo integration** — from any topic marked `[demo]`, press `d` to launch the simulation without leaving the handbook.
 
 ### `demos/` — Interactive simulations
 
 Visual simulations where you can tune parameters in real time and observe how the physics changes. Each demo shows live equations alongside the animation.
 
-- **ProjectileMotion** — classic parabolic trajectories
-- **UniformCircularMotion** — centripetal force, radius, speed control
-- **SpringOscillator** — Hooke's law, energy conservation, phase space
-- **NewtonsCradle** — momentum and energy conservation in collisions
-- **InclinedPlane** — gravity decomposition, friction, motion down a slope
-
-More demos are planned as the project evolves.
+| Demo | Topic | Key feature |
+|------|-------|-------------|
+| **ProjectileMotion** | Kinematics | Parabolic trajectories, angle/speed control |
+| **UAM** | Kinematics | Free-fall on multiple gravity presets |
+| **UniformCircularMotion** | Kinematics | Centripetal force, radius, angular speed |
+| **UACM** | Kinematics | Angular acceleration, α/ω plot |
+| **InclinedPlane** | Dynamics | Force vectors W/N/fk, static vs kinetic regime |
+| **NewtonsCradle** | Dynamics | Elastic collisions, momentum conservation |
+| **SpringOscillator** | Dynamics | SHM, phase portrait, damping modes |
+| **WorkEnergy** | Dynamics | W_net = ΔEk theorem, live verification |
 
 ### `core/` — C++ physics library
 
 Header-only library implementing classical mechanics from scratch.
 No graphics, no external dependencies — just C++20 and the standard library.
 
-The library now includes a comprehensive **dynamics** module covering:
-- Newton's three laws
-- Weight, normal force, friction
-- Inclined plane problems
-- Hooke's law and springs
-- Work and kinetic energy
-- Simple harmonic motion (intro)
+**Kinematics module** (`core/kinematics/`): Particle, Integrator (Euler/Symplectic/RK4), PlaneMotion (URM, UAM, projectile, UCM, UACM).
+
+**Dynamics module** (`core/dynamics/`): Force, Newton's laws, Weight, Friction, InclinedPlane, Spring (SHM), RigidBody2D (with work/energy/power).
 
 ---
 
@@ -80,36 +87,20 @@ The library now includes a comprehensive **dynamics** module covering:
 | `handbook/` | FTXUI | auto-downloaded by CMake |
 | `demos/` | SFML 2.5 | `apt install` |
 
-The only thing you need to install manually:
-
 ```bash
 sudo apt install cmake g++ git libsfml-dev
 ```
 
-Google Test and FTXUI are fetched automatically on first build — no manual installation needed.
+Google Test and FTXUI are fetched automatically on first build.
 
 ---
 
 ## 🚀 Build
 
-### 1. Clone the repository
-
 ```bash
 git clone https://github.com/DevFoxxx/MajoranaLab.git
 cd MajoranaLab
-```
-
-### 2. Configure
-
-```bash
 cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
-```
-
-First time only, CMake will download Google Test (~30s) and FTXUI (~30s) automatically.
-
-### 3. Compile
-
-```bash
 cmake --build build --parallel
 ```
 
@@ -117,43 +108,40 @@ All binaries end up in `build/`.
 
 ---
 
-## ▶️ Running the handbook
+## ▶️ Running
 
 ```bash
+# Handbook
 ./build/handbook/majorana-handbook
-```
 
-**Navigation:**
-- `↑` `↓` — move between topics
-- `Enter` — open a topic
-- `d` — launch the associated demo (if available)
-- `q` or `Esc` — go back / quit
-
-**Direct open from terminal:**
-```bash
+# Open a specific topic directly
 ./build/handbook/majorana-handbook show projectile_motion
-./build/handbook/majorana-handbook show uniform_circular_motion
-./build/handbook/majorana-handbook show spring_hooke
+./build/handbook/majorana-handbook show work_energy
+
+# Demos
+./build/demos/ProjectileMotion/projectile_demo
+./build/demos/WorkEnergy/work_energy_demo
+./build/demos/SpringOscillator/spring_oscillator_demo
+# ...
 ```
+
+**Handbook navigation:**
+- `↑` `↓` — move between topics
+- `Enter` — open topic
+- `d` — launch associated demo
+- `q` / `Esc` — back / quit
 
 ---
 
-## 🧪 Running the tests
+## 🧪 Tests
 
 ```bash
 cd build && ctest --output-on-failure
-```
 
-Run a specific test suite:
-
-```bash
+# Individual suites
 ./build/tests/test_PlaneMotion
-./build/tests/test_PlaneMotion --gtest_filter="Projectile*"
-./build/tests/test_PlaneMotion --gtest_filter="UCM*"
-./build/tests/test_Dynamics          # dynamics module tests
+./build/tests/test_Dynamics
 ```
-
-The dynamics tests cover all new functionality: forces, Newton's laws, weight, friction, inclined plane, springs, SHM, and rigid body integration.
 
 ---
 
@@ -165,85 +153,49 @@ The dynamics tests cover all new functionality: forces, Newton's laws, weight, f
 | `MAJORANA_BUILD_HANDBOOK` | ON | FTXUI terminal handbook |
 | `MAJORANA_BUILD_DEMOS` | ON | SFML simulations |
 
-Skip a component:
-
 ```bash
-cmake -B build -DMAJORANA_BUILD_HANDBOOK=OFF   # no TUI, no FTXUI download
-cmake -B build -DMAJORANA_BUILD_DEMOS=OFF       # no SFML needed
-cmake -B build -DMAJORANA_BUILD_TESTS=OFF       # no GTest download
-```
-
-Fastest build (core + demos only):
-
-```bash
-cmake -B build -DMAJORANA_BUILD_HANDBOOK=OFF -DMAJORANA_BUILD_TESTS=OFF
-cmake --build build --parallel
+cmake -B build -DMAJORANA_BUILD_HANDBOOK=OFF   # skip FTXUI download
+cmake -B build -DMAJORANA_BUILD_DEMOS=OFF       # skip SFML
+cmake -B build -DMAJORANA_BUILD_TESTS=OFF       # skip GTest download
 ```
 
 ---
 
 ## 🗺️ Roadmap
 
-### Handbook topics
+### Phase I — Classical Mechanics (current)
 
-| # | Topic | Status |
-|---|-------|--------|
-| — | Projectile Motion | ✅ Done |
-| — | Uniformly Accelerated Motion | ✅ Done |
-| — | Uniform Circular Motion | ✅ Done |
-| — | Uniformly Accelerated Circular Motion | ✅ Done |
-| — | Velocity and Acceleration in 2D | ✅ Done |
-| — | Newton's Laws (Dynamics) | ✅ Done |
-| — | Work and Energy | ✅ Done |
-| — | Oscillators (SHM) | ✅ Done |
-| — | Gravitation and Orbits | ⏳ Planned |
-| — | Electromagnetism | ⏳ Planned |
-
-### Demos
-
-| Demo | Status |
-|------|--------|
-| Projectile Motion | ✅ Done |
-| Uniform Circular Motion | ✅ Done |
-| Spring Oscillator | ✅ Done |
-| Newton's Cradle | ✅ Done |
-| Inclined Plane | ✅ Done |
-| Free Fall comparator | ✅ Done |
-| Double Pendulum | ⏳ Planned |
-| Orbital Mechanics | ⏳ Planned |
-
----
-
-## 🏛️ Phase I: Classical Mechanics (Current)
-
-| Topic | Handbook | Demo | Status |
-| :--- | :---: | :---: | :--- |
-| Kinematics (Projectile, Circular) | ✅ | ✅ | Done |
+| Component | Handbook | Demo | Status |
+|-----------|:--------:|:----:|--------|
+| Kinematics | ✅ | ✅ | Done |
 | Newton's Laws & Dynamics | ✅ | ✅ | Done |
-| Work, Energy & Conservation | ✅ | ⏳ | In Progress |
-| Oscillators & Waves | ✅ | ✅ | Done |
+| Work, Energy & Power | ✅ | ✅ | Done |
+| Oscillators (SHM) | ✅ | ✅ | Done |
+| Gravitation & Orbits | ⏳ | ⏳ | Next |
 
-### 🌌 Phase II: Gravity & Thermodynamics
-| Topic | Handbook | Demo | Status |
-| :--- | :---: | :---: | :--- |
-| Orbital Mechanics (Kepler, N-Body) | 📅 | 📅 | Future |
-| Thermodynamics & Entropy | 📅 | ❌ | Future |
-| Fluid Dynamics | 📅 | 📅 | Future |
+### Phase II — Gravity & Thermodynamics
 
-### ⚡ Phase III: Electromagnetism & Light
-| Topic | Handbook | Demo | Status |
-| :--- | :---: | :---: | :--- |
-| Electrostatics & Magnetostatics | 📅 | 📅 | Future |
-| Maxwell's Equations | 📅 | ❌ | Future |
-| Optics & Wave Theory | 📅 | 📅 | Future |
+| Component | Status |
+|-----------|--------|
+| Orbital Mechanics (Kepler, N-Body) | Planned |
+| Thermodynamics & Entropy | Planned |
+| Fluid Dynamics | Planned |
 
-### ⚛️ Phase IV: Modern & Quantum Physics
-| Topic | Handbook | Demo | Status |
-| :--- | :---: | :---: | :--- |
-| Special Relativity | 📅 | 📅 | Concept |
-| Wave-Particle Duality | 📅 | 📅 | Concept |
-| Schrödinger Equation (1D/3D) | 📅 | 📅 | Concept |
-| Quantum Computing Basics | 📅 | ❌ | Concept |
+### Phase III — Electromagnetism & Light
+
+| Component | Status |
+|-----------|--------|
+| Electrostatics & Magnetostatics | Future |
+| Maxwell's Equations | Future |
+| Optics & Wave Theory | Future |
+
+### Phase IV — Modern & Quantum Physics
+
+| Component | Status |
+|-----------|--------|
+| Special Relativity | Concept |
+| Wave-Particle Duality | Concept |
+| Schrödinger Equation | Concept |
 
 ---
 
@@ -251,38 +203,32 @@ cmake --build build --parallel
 
 ```
 MajoranaLab/
-│
-├── core/                        # Header-only C++ physics library
-│   ├── math/                    #   Vec2.hpp, Vec3.hpp
-│   ├── kinematics/              #   Particle.hpp, Integrator.hpp, PlaneMotion.hpp
-│   ├── dynamics/                #   Force.hpp, NewtonLaws.hpp, Weight.hpp,
-│   │                             #   Friction.hpp, InclinedPlane.hpp, Spring.hpp,
-│   │                             #   RigidBody2D.hpp
-│   ├── quantum/                 #   (Planned) Wavefunctions, Complex Math
-│   ├── relativity/              #   (Planned) Lorentz transforms
-│
-├── demos/                       # SFML interactive simulations
+├── core/
+│   ├── math/           Vec2.hpp
+│   ├── kinematics/     Particle.hpp, Integrator.hpp, PlaneMotion.hpp
+│   └── dynamics/       Force.hpp, NewtonLaws.hpp, Weight.hpp,
+│                       Friction.hpp, InclinedPlane.hpp, Spring.hpp,
+│                       RigidBody2D.hpp
+├── demos/
 │   ├── ProjectileMotion/
+│   ├── UAM/
 │   ├── UniformCircularMotion/
-│   ├── SpringOscillator/
+│   ├── UACM/
+│   ├── InclinedPlane/
 │   ├── NewtonsCradle/
-│   └── InclinedPlane/
-│
-├── handbook/                    # FTXUI terminal manual
-│   ├── chapters/                #   kinematics.hpp, dynamics.hpp, ...
+│   ├── SpringOscillator/
+│   └── WorkEnergy/
+├── handbook/
+│   ├── chapters/       kinematics.hpp, dynamics.hpp
 │   ├── Topic.hpp
 │   ├── TopicRegistry.hpp
 │   └── main.cpp
-│
-├── tests/                       # Google Test unit tests
+├── tests/
 │   ├── test_PlaneMotion.cpp
-│   └── test_Dynamics.cpp        # tests for dynamics module
-│
-├── .github/workflows/ci.yml     # GitHub Actions CI
+│   └── test_Dynamics.cpp
 ├── CMakeLists.txt
-├── BUILDING.md                  # Detailed build reference
-├── README.md
-└── LICENSE
+├── BUILDING.md
+└── README.md
 ```
 
 ---

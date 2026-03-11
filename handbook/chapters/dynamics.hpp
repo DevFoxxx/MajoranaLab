@@ -31,7 +31,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "newton_first",
         "Newton's First Law — Inertia",
-        "⚖️",
+        "",
         "A body remains at rest or in uniform rectilinear motion "
         "unless acted upon by a net external force. "
         "Inertia is the tendency of matter to resist changes in its state of motion.",
@@ -71,7 +71,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "newton_second",
         "Newton's Second Law — F = m·a",
-        "🚀",
+        "",
         "The acceleration of a body is directly proportional to the net force "
         "acting on it and inversely proportional to its mass. "
         "This is the fundamental equation of classical dynamics.",
@@ -124,7 +124,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "newton_third",
         "Newton's Third Law — Action & Reaction",
-        "🔄",
+        "",
         "For every force that body A exerts on body B, body B exerts "
         "an equal and opposite force on body A. "
         "Forces always come in pairs — but they act on DIFFERENT bodies.",
@@ -170,7 +170,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "linear_momentum",
         "Linear Momentum & Impulse",
-        "💨",
+        "",
         "Linear momentum p = m·v is the quantity of motion. "
         "Impulse J = F·Δt changes momentum. "
         "When net force is zero, momentum is conserved — one of the most powerful laws in physics.",
@@ -223,7 +223,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "weight_normal",
         "Weight & Normal Force",
-        "⬇️",
+        "",
         "Weight is the gravitational force on a body near a planet's surface. "
         "The normal force is the surface's perpendicular reaction. "
         "They are NOT a Newton's 3rd law pair.",
@@ -279,7 +279,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "friction",
         "Static & Kinetic Friction",
-        "🧱",
+        "",
         "Friction is the tangential force between surfaces in contact. "
         "Static friction prevents motion; kinetic friction opposes sliding. "
         "It always acts parallel to the surface, opposing relative motion (or tendency of motion).",
@@ -335,7 +335,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "inclined_plane",
         "Inclined Plane",
-        "📐",
+        "",
         "The inclined plane combines weight decomposition, normal force, "
         "and friction in the archetypal dynamics problem. "
         "It bridges Newton's laws and real-world motion on slopes.",
@@ -387,7 +387,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "spring_hooke",
         "Hooke's Law & Springs",
-        "🌀",
+        "",
         "Elastic forces follow Hooke's Law: F = -k·x. "
         "The spring always pushes/pulls toward equilibrium. "
         "This restoring force is the origin of oscillatory motion.",
@@ -440,7 +440,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "work_energy",
         "Work & Kinetic Energy",
-        "⚡",
+        "",
         "Work is the energy transferred by a force over a displacement. "
         "The work-energy theorem connects dynamics (forces) with energetics (energy): "
         "W_net = ΔEk. This is often the fastest path to solving dynamics problems.",
@@ -480,7 +480,7 @@ inline std::vector<Topic> dynamicsTopics() {
             }
         },
         { "newton_second", "spring_hooke", "friction" },
-        ""
+        "demos/WorkEnergy/work_energy_demo"
     });
 
     // =========================================================
@@ -489,7 +489,7 @@ inline std::vector<Topic> dynamicsTopics() {
     topics.push_back({
         "shm_intro",
         "Simple Harmonic Motion (intro)",
-        "〰️",
+        "",
         "When the net force is always proportional and opposite to displacement "
         "(like a spring: F = -k·x), the result is Simple Harmonic Motion. "
         "This is the most important type of oscillation in physics.",

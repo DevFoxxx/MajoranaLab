@@ -1,6 +1,8 @@
 #pragma once
 // =============================================================
 //  MajoranaLab :: handbook/Topic.hpp
+//
+//  Core data structures for the physics handbook.
 // =============================================================
 
 #include <string>
@@ -8,6 +10,7 @@
 
 namespace majorana::handbook {
 
+// A single "card" inside a topic: a formula block with description
 struct Formula {
     std::string name;
     std::string expression;
@@ -15,18 +18,20 @@ struct Formula {
     std::string derivation;
 };
 
+// A complete topic (e.g. "Projectile Motion")
 struct Topic {
     std::string id;
     std::string title;
-    std::string icon;
+    std::string icon;                      
     std::string summary;
     std::vector<Formula> formulas;
-    std::vector<std::string> related;
+    std::vector<std::string> related;        
+    std::string demo_binary;                  
+};
 
-    // Optional: relative path to the demo binary from the build root.
-    // Empty string means no demo available for this topic.
-    // Example: "demos/ProjectileMotion/projectile_demo"
-    std::string demo_binary;
+struct Chapter {
+    std::string title;        
+    std::vector<Topic> topics;
 };
 
 } // namespace majorana::handbook

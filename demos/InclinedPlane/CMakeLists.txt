@@ -1,5 +1,3 @@
-find_package(SFML 2.5 REQUIRED COMPONENTS graphics window system)
-
 add_executable(inclined_plane_demo main.cpp)
 
 target_include_directories(inclined_plane_demo PRIVATE
