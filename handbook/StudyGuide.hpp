@@ -169,9 +169,51 @@ inline constexpr Guide flow{
     "Set the radius ratio to 0.50. Area falls to one quarter, so speed quadruples. Compare Re at "
     "the throat with the laminar pipe threshold near 2300."};
 
-inline constexpr const Guide *all[] = {&projectile, &fall,   &circular, &accelerated,
-                                       &incline,    &cradle, &spring,   &work,
-                                       &orbits,     &gas,    &flow};
+inline constexpr Guide fields{
+    "fields_demo",
+    "Electric and magnetic fields",
+    {{"q", "Source charge", "nC"},
+     {"I", "Wire current", "A"},
+     {"r", "Distance to source", "m"},
+     {"E", "Electric field", "V/m"},
+     {"B", "Magnetic flux density", "microtesla"}},
+    "E = k q / r²     B = mu0 I / (2 pi r)",
+    "Electric fields radiate from positive charges. Magnetic fields circulate around long straight "
+    "wires by the right-hand rule. Arrows show direction only. The white probe measures the vector "
+    "sum.",
+    "Press S to switch from opposite charges to equal charges. Check cancellation at the midpoint. "
+    "With M, switch to wires and compare the direction of the arrows."};
+inline constexpr Guide maxwell{
+    "maxwell_demo",
+    "Maxwell waves in vacuum",
+    {{"Ey", "Electric field along y", "V/m"},
+     {"Bz", "Magnetic field along z", "nT"},
+     {"f", "Frequency", "MHz"},
+     {"lambda", "Wavelength", "m"},
+     {"S", "Mean energy flux density", "W/m²"}},
+    "c = f lambda     |Ey| = c |Bz|",
+    "The plots share a position axis. Electric and magnetic fields point along perpendicular axes. "
+    "Their cross product gives the direction of energy transport. The plots use different vertical "
+    "scales.",
+    "Double the frequency and count the crests. Press D to reverse propagation. Compare the signs "
+    "of both fields at the probe. Doubling peak E quadruples mean intensity."};
+inline constexpr Guide optics{
+    "optics_demo",
+    "Refraction and interference",
+    {{"n", "Refractive index", "unitless"},
+     {"theta", "Angle from normal", "degrees"},
+     {"lambda", "Wavelength", "nm"},
+     {"d", "Slit separation", "micrometres"},
+     {"L", "Screen distance", "m"}},
+    "n1 sin(theta1) = n2 sin(theta2)",
+    "Light bends toward the normal in the higher-index medium. Two coherent slits produce bright "
+    "bands where the path difference is a whole number of wavelengths.",
+    "At 45 degrees press S to send light from glass into air. The transmitted ray disappears. "
+    "Press M and double the slit separation to halve the near-axis fringe spacing."};
+
+inline constexpr const Guide *all[] = {&projectile, &fall,   &circular, &accelerated, &incline,
+                                       &cradle,     &spring, &work,     &orbits,      &gas,
+                                       &flow,       &fields, &maxwell,  &optics};
 inline const Guide *find(std::string_view path) {
     auto name = path.substr(path.find_last_of('/') + 1);
     for (auto guide : all)

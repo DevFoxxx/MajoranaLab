@@ -9,6 +9,7 @@
 #include "chapters/kinematics.hpp"
 #include "chapters/dynamics.hpp"
 #include "chapters/labs.hpp"
+#include "chapters/light.hpp"
 #include <vector>
 #include <string>
 #include <algorithm>
@@ -30,6 +31,8 @@ public:
         chapters_.push_back(gravityChapter());
         chapters_.push_back(thermalChapter());
         chapters_.push_back(fluidChapter());
+        chapters_.push_back(electromagnetismChapter());
+        chapters_.push_back(lightChapter());
     }
 
     const std::vector<Chapter>& chapters() const { return chapters_; }

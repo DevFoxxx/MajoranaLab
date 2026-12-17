@@ -24,3 +24,4 @@ majorana_add_test(test_PlaneMotion test_PlaneMotion.cpp)
 
 majorana_add_test(test_Dynamics test_Dynamics.cpp)
 majorana_add_test(test_Labs test_Labs.cpp)
+majorana_add_test(test_Light test_Light.cpp)

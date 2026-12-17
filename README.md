@@ -71,16 +71,22 @@ All simulation windows can be resized or maximized. Wide windows place data besi
 | **Orbits** | Gravitation | Kepler ellipse, areal velocity, third-body perturbations |
 | **Gas** | Thermodynamics | Pressure-volume diagram, heat, work and entropy |
 | **Flow** | Fluid dynamics | Venturi pressure and velocity, Reynolds number |
+| **Fields** | Static fields | Charge and wire pairs with a moving probe |
+| **Maxwell** | Electromagnetic waves | Synchronized electric and magnetic field plots |
+| **Optics** | Light | Refraction, total internal reflection and interference |
 
 ### Interactive labs
 
-Run from the repository root after building. In the handbook use the arrows to scroll a topic and press `d` to launch its demo. All three labs use Space to pause, R to reset and Esc to exit.
+Run from the repository root after building. In the handbook use the arrows to scroll a topic and press `d` to launch its demo. All six labs use Space to pause, R to reset and Esc to exit.
 
 | Executable in `build/demos/Labs/` | Handbook IDs | Controls |
 |---|---|---|
 | `orbits_demo` | `gravity`, `kepler`, `nbody` | Left/right change initial eccentricity. N toggles a third mass and restarts the orbit. |
 | `gas_demo` | `ideal_gas`, `entropy` | 1–4 select isothermal, adiabatic, isobaric or isochoric paths. Left/right set the final volume ratio (temperature ratio at constant volume). |
 | `flow_demo` | `venturi`, `viscosity` | Left/right vary throat radius. Up/down change the flow rate. |
+| `fields_demo` | `electrostatics`, `magnetostatics` | M switches between charges and wires. S reverses the right source. Left/right vary separation. |
+| `maxwell_demo` | `maxwell`, `em_wave` | Left/right set frequency. Up/down change peak field. D reverses propagation. |
+| `optics_demo` | `refraction`, `interference` | M switches experiments. S swaps media. Left/right set angle or wavelength. Up/down set index or slit spacing. |
 
 Try `./build/handbook/majorana-handbook show entropy`. Compare isothermal and adiabatic expansion from the same initial state. The gold point marks the start and the green curve shows the path taken.
 
@@ -91,6 +97,8 @@ The header-only library uses SI units by default.
 - `gravity/Orbit.hpp` implements inverse-square forces, escape and orbital speeds, Kepler periods and pairwise N-body velocity Verlet integration. The demo uses normalized units with G = 1. Point masses must stay distinct. Close encounters require smaller time steps.
 - `thermal/IdealGas.hpp` models reversible processes at constant molar heat capacity. Positive work leaves the gas and positive heat enters it. Entropy is reported for the gas.
 - `fluids/Flow.hpp` covers continuity, Bernoulli pressure, Reynolds number and laminar Poiseuille flow. The Venturi visualization assumes steady incompressible flow without losses. Tracers illustrate relative speeds. The laminar pipe law is a separate calculation.
+- `electromagnetism/Fields.hpp` models point charges, infinite straight wires and a harmonic plane wave in vacuum. The wave plots show an analytical solution of Maxwell’s equations. One second of playback represents one nanosecond.
+- `optics/Light.hpp` uses Snell’s law and coherent point slits in the far field. Ray markers show propagation, and the fringe display uses false color for relative intensity.
 
 No graphics, no external dependencies — just C++20 and the standard library.
 
@@ -165,6 +173,7 @@ ctest --test-dir build --output-on-failure
 ./build/tests/test_PlaneMotion
 ./build/tests/test_Dynamics
 ./build/tests/test_Labs
+./build/tests/test_Light
 
 # Optional Linux window checks (requires Xvfb, xauth and xdotool)
 bash tests/check_window_resize.sh
@@ -210,11 +219,11 @@ cmake -B build -DMAJORANA_BUILD_TESTS=OFF       # skip GTest download
 
 ### Phase III — Electromagnetism & Light
 
-| Component | Status |
-|-----------|--------|
-| Electrostatics & Magnetostatics | Future |
-| Maxwell's Equations | Future |
-| Optics & Wave Theory | Future |
+| Component | Handbook | Demo | Status |
+|-----------|----------|------|--------|
+| Electrostatics & Magnetostatics | `electrostatics`, `magnetostatics` | `fields_demo` | Done |
+| Maxwell's Equations | `maxwell`, `em_wave` | `maxwell_demo` | Done |
+| Optics & Wave Theory | `refraction`, `interference` | `optics_demo` | Done |
 
 ### Phase IV — Modern & Quantum Physics
 
@@ -235,6 +244,8 @@ MajoranaLab/
 │   ├── kinematics/     Particle.hpp, Integrator.hpp, PlaneMotion.hpp
 │   ├── gravity/        Orbit.hpp
 │   ├── thermal/        IdealGas.hpp
+│   ├── electromagnetism/ Fields.hpp
+│   ├── optics/         Light.hpp
 │   ├── fluids/         Flow.hpp
 │   └── dynamics/       Force.hpp, NewtonLaws.hpp, Weight.hpp,
 │                       Friction.hpp, InclinedPlane.hpp, Spring.hpp,
@@ -250,14 +261,15 @@ MajoranaLab/
 │   ├── WorkEnergy/
 │   └── Labs/
 ├── handbook/
-│   ├── chapters/       kinematics.hpp, dynamics.hpp, labs.hpp
+│   ├── chapters/       kinematics.hpp, dynamics.hpp, labs.hpp, light.hpp
 │   ├── Topic.hpp
 │   ├── TopicRegistry.hpp
 │   └── main.cpp
 ├── tests/
 │   ├── test_PlaneMotion.cpp
 │   ├── test_Dynamics.cpp
-│   └── test_Labs.cpp
+│   ├── test_Labs.cpp
+│   └── test_Light.cpp
 ├── CMakeLists.txt
 └── README.md
 ```
