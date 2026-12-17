@@ -1,3 +1,4 @@
+#include "../GuideView.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/SpringOscillator/main.cpp
@@ -84,14 +85,14 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     sf::RectangleShape panel({310.f, 560.f});
     panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(100,100,255));
+    panel.setOutlineColor(sf::Color(75,150,210));
     panel.setOutlineThickness(2);
     panel.setPosition(15, 15);
     win.draw(panel);
 
     auto txt = [&](const std::string& s, float px, float py,
                    sf::Color col, int sz = 14) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(px, py);
         win.draw(t);
@@ -152,7 +153,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         txt("t     : ", px, py, sf::Color(180,180,200)); txt(ss.str(), px+75, py, sf::Color(200,200,200)); py+=18; ss.str("");
         sep(py); py+=10;
     } else {
-        txt("Press Space to launch", px, py, sf::Color(100,100,130)); py+=22;
+        txt("Press Space to launch", px, py, sf::Color(164,178,205)); py+=22;
         sep(py); py+=10;
     }
 
@@ -166,7 +167,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     hint("D/Shift+D  : b   +/- 0.05",    py); py+=14;
     hint("Space      : launch / reset",   py); py+=14;
     hint("R          : reset defaults",   py); py+=14;
-    hint("F11        : fullscreen",       py); py+=14;
+    hint("F1 Guide   F11 Fullscreen",       py); py+=14;
     hint("Esc        : quit",             py);
 }
 
@@ -175,18 +176,18 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    float k, float mass, float b_damp,
                    float x, float v, float x0, float t_sim, bool launched) {
     float pw = 430.f, ph = 520.f;
-    float px = win.getSize().x - pw - 15.f, py = 15.f;
+    float px = 15.f, py = 15.f;
 
     sf::RectangleShape bg({pw, ph});
     bg.setFillColor(sf::Color(20,20,30,230));
-    bg.setOutlineColor(sf::Color(255,150,50));
+    bg.setOutlineColor(sf::Color(65,195,172));
     bg.setOutlineThickness(2);
     bg.setPosition(px, py);
     win.draw(bg);
 
     auto txt = [&](const std::string& s, float x2, float y2,
                    sf::Color col, int sz = 13) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x2, y2);
         win.draw(t);
@@ -289,8 +290,8 @@ void drawPhasePortrait(sf::RenderWindow& win, const sf::Font& font,
                        const std::deque<sf::Vector2f>& phase_hist,
                        float x_max, float v_max) {
     float pw = 200.f, ph = 200.f;
-    float px = (win.getSize().x - pw) / 2.f;
-    float py = win.getSize().y - ph - 20.f;
+    float px = 255.f;
+    float py = 555.f;
 
     sf::RectangleShape bg({pw, ph});
     bg.setFillColor(sf::Color(15,15,25,220));
@@ -312,12 +313,12 @@ void drawPhasePortrait(sf::RenderWindow& win, const sf::Font& font,
     win.draw(lbl);
 
     sf::Text xl("x", font, 9);
-    xl.setFillColor(sf::Color(100,100,130));
+    xl.setFillColor(sf::Color(164,178,205));
     xl.setPosition(px+pw-14, cy-12);
     win.draw(xl);
 
     sf::Text yl("v", font, 9);
-    yl.setFillColor(sf::Color(100,100,130));
+    yl.setFillColor(sf::Color(164,178,205));
     yl.setPosition(cx+3, py+3);
     win.draw(yl);
 
@@ -348,8 +349,8 @@ void drawXGraph(sf::RenderWindow& win, const sf::Font& font,
                 const std::deque<float>& x_hist, float x_max_abs) {
     float gw = 220.f, gh = 90.f;
     // Position left of phase portrait
-    float gx = (win.getSize().x - 200.f) / 2.f - gw - 20.f;
-    float gy = win.getSize().y - gh - 65.f;
+    float gx = 15.f;
+    float gy = 595.f;
 
     sf::RectangleShape bg({gw, gh});
     bg.setFillColor(sf::Color(15,15,25,220));
@@ -387,9 +388,10 @@ void drawXGraph(sf::RenderWindow& win, const sf::Font& font,
 // =============================================================
 int main() {
     const unsigned W = 1280, H = 800;
+    ui::Fullscreen fullscreenMode;
     sf::RenderWindow window(sf::VideoMode(W, H),
         "MajoranaLab -- Spring Oscillator",
-        sf::Style::Titlebar | sf::Style::Close);
+        sf::Style::Default);
     window.setFramerateLimit(60);
 
     sf::Font font;
@@ -407,7 +409,6 @@ int main() {
         }
     }
 
-    bool isFullscreen = false;
 
     // ── Physics state ─────────────────────────────────────────
     float k      = 20.f;  // N/m
@@ -435,7 +436,7 @@ int main() {
     // Equilibrium position of mass centre in screen space
     auto eqPos = [&]() -> float {
         float area_x0 = 340.f;
-        float area_x1 = (float)window.getSize().x - 450.f;
+        float area_x1 = (float)W - 450.f;
         return (area_x0 + area_x1) / 2.f;
     };
 
@@ -445,15 +446,23 @@ int main() {
     float mass_y  = 320.f; // vertical centre of mass
     float mass_hw = 28.f;  // half-width of mass block
 
+    bool showGuide = false;
     sf::Clock clock;
 
     while (window.isOpen()) {
         sf::Event ev;
         while (window.pollEvent(ev)) {
-            if (ev.type == sf::Event::Closed) window.close();
+            if (ev.type == sf::Event::KeyPressed && ev.key.code == sf::Keyboard::F1) {
+                showGuide = !showGuide;
+                clock.restart();
+                continue;
+            }
+            if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
+                continue;
+            if (ev.type == sf::Event::Closed) return 0;
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
-                    case sf::Keyboard::Escape: window.close(); break;
+                    case sf::Keyboard::Escape: return 0;
                     case sf::Keyboard::Space:
                         if (!launched) {
                             x = x0; v = 0.f; t_sim = 0.f;
@@ -483,21 +492,17 @@ int main() {
                         else              b_damp = std::min(b_damp + 0.05f, 20.f);
                         resetSim(); break;
                     case sf::Keyboard::F11:
-                        isFullscreen = !isFullscreen;
-                        if (isFullscreen)
-                            window.create(sf::VideoMode::getDesktopMode(),
-                                "MajoranaLab -- Spring Oscillator", sf::Style::Fullscreen);
-                        else
-                            window.create(sf::VideoMode(W, H),
-                                "MajoranaLab -- Spring Oscillator",
-                                sf::Style::Titlebar | sf::Style::Close);
-                        window.setFramerateLimit(60);
-                        resetSim();
+                        fullscreenMode.toggle(window, "MajoranaLab -- Spring Oscillator");
                         break;
                     default: break;
                 }
             }
         }
+        if (showGuide) {
+            ui::drawGuide(window, font, majorana::study::spring);
+            continue;
+        }
+
 
         float dt = clock.restart().asSeconds();
         dt = std::min(dt, 0.05f);
@@ -532,18 +537,20 @@ int main() {
 
         // ── Draw ──────────────────────────────────────────────
         window.clear(sf::Color(10, 10, 18));
+        ui::Layout layout(window, {300, 80, 600, 450}, {340, 690}, {470, 780});
 
         float disp_x = launched ? x : x0;
         float eq_x   = eqPos();
+        px_per_m = std::min(120.f, 195.f / x0);
         float mass_screen_x = eq_x + disp_x * px_per_m;
 
         // Grid
-        for (float gx2 = 340.f; gx2 < window.getSize().x - 440.f; gx2 += 30.f) {
-            sf::Vertex gv[] = {{{gx2,0},{25,25,35}},{{gx2,(float)window.getSize().y},{25,25,35}}};
+        for (float gx2 = 340.f; gx2 < W - 440.f; gx2 += 30.f) {
+            sf::Vertex gv[] = {{{gx2,0},{25,25,35}},{{gx2,(float)H},{25,25,35}}};
             window.draw(gv, 2, sf::Lines);
         }
-        for (float gy2 = 0.f; gy2 < (float)window.getSize().y; gy2 += 30.f) {
-            sf::Vertex gv[] = {{{340,gy2},{25,25,35}},{{(float)window.getSize().x-440,gy2},{25,25,35}}};
+        for (float gy2 = 0.f; gy2 < (float)H; gy2 += 30.f) {
+            sf::Vertex gv[] = {{{340,gy2},{25,25,35}},{{(float)W-440,gy2},{25,25,35}}};
             window.draw(gv, 2, sf::Lines);
         }
 
@@ -642,7 +649,8 @@ int main() {
 
         // Force legend
         {
-            float lx = 340.f, ly = window.getSize().y - 85.f;
+            layout.showControls();
+            float lx = 15.f, ly = 595.f;
             sf::RectangleShape lb({200.f, 72.f});
             lb.setFillColor(sf::Color(15,15,25,210));
             lb.setOutlineColor(sf::Color(80,80,100));
@@ -650,7 +658,7 @@ int main() {
             lb.setPosition(lx, ly);
             window.draw(lb);
             auto leg = [&](const std::string& s, float x2, float y2, sf::Color c) {
-                sf::Text t(s, font, 11);
+                sf::Text t(ui::utf8(s), font, 11);
                 t.setFillColor(c);
                 t.setPosition(x2, y2);
                 window.draw(t);
@@ -661,12 +669,14 @@ int main() {
             leg("Yellow= displacement", lx+6, ly+48, sf::Color(200,200,100));
         }
 
-        drawXGraph(window, font, x_hist, x_max_abs);
-        drawPhasePortrait(window, font, phase_hist, x_max_abs, v_max_abs);
+        layout.showControls();
         drawHUD(window, font, k, mass, b_damp, x, v, t_sim, launched,
                 x0, std::sqrt(k/mass));
+        layout.showDetails();
         drawAnalytics(window, font, k, mass, b_damp, x, v, x0, t_sim, launched);
 
+        drawXGraph(window, font, x_hist, x_max_abs);
+        drawPhasePortrait(window, font, phase_hist, x_max_abs, v_max_abs);
         window.display();
     }
     return 0;

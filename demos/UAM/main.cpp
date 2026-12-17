@@ -1,3 +1,4 @@
+#include "../GuideView.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/UAM/main.cpp
@@ -77,14 +78,14 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     sf::RectangleShape panel({310.f, 460.f});
     panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(100,100,255));
+    panel.setOutlineColor(sf::Color(75,150,210));
     panel.setOutlineThickness(2);
     panel.setPosition(15,15);
     win.draw(panel);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz=14) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x,y);
         win.draw(t);
@@ -134,7 +135,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     sep.setPosition(x,y); win.draw(sep); y+=10;
 
-    auto hint = [&](const std::string& s, float yy, sf::Color c=sf::Color(100,100,130)) {
+    auto hint = [&](const std::string& s, float yy, sf::Color c=sf::Color(164,178,205)) {
         txt(s, x, yy, c, 11);
     };
     hint("1-4: select slot", y); y+=14;
@@ -142,7 +143,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     hint("V/Shift+V: v0 +/-1 m/s", y); y+=14;
     hint("Space: launch / reset", y); y+=14;
     hint("R: reset selected to Earth", y); y+=14;
-    hint("F11: fullscreen   Esc: quit", y); y+=18;
+    hint("F1 Guide   F11 Fullscreen   Esc Quit", y); y+=18;
 
     if (waitingPreset)
         hint("Press 1-7 for preset...", y, sf::Color(255,220,50));
@@ -154,18 +155,18 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    const std::array<Body,4>& bodies, bool launched) {
     float pw=460.f, ph=340.f;
-    float px=win.getSize().x-pw-15, py=15;
+    float px=15.f, py=15;
 
     sf::RectangleShape bg({pw,ph});
     bg.setFillColor(sf::Color(20,20,30,225));
-    bg.setOutlineColor(sf::Color(255,150,50));
+    bg.setOutlineColor(sf::Color(65,195,172));
     bg.setOutlineThickness(2);
     bg.setPosition(px,py);
     win.draw(bg);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz=13) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x,y);
         win.draw(t);
@@ -211,19 +212,19 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 void drawGravityLegend(sf::RenderWindow& win, const sf::Font& font,
                        bool waitingPreset, int selected,
                        const std::array<Body,4>& bodies) {
-    float lx=15, ly=win.getSize().y-215.f;
+    float lx=15, ly=530.f;
     float pw=310.f, ph=200.f;
 
     sf::RectangleShape bg({pw,ph});
     bg.setFillColor(sf::Color(15,15,25,230));
-    bg.setOutlineColor(waitingPreset ? sf::Color(255,220,50) : sf::Color(100,100,255));
+    bg.setOutlineColor(waitingPreset ? sf::Color(255,220,50) : sf::Color(75,150,210));
     bg.setOutlineThickness(2);
     bg.setPosition(lx,ly);
     win.draw(bg);
 
     auto ltxt = [&](const std::string& s, float x, float y,
                     sf::Color col, int sz=12) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x,y);
         win.draw(t);
@@ -255,9 +256,10 @@ const float GROUND_Y = 130.0f;
 
 int main() {
     const unsigned W=1200, H=760;
+    ui::Fullscreen fullscreenMode;
     sf::RenderWindow window(sf::VideoMode(W,H),
         "MajoranaLab — Free Fall / UAM",
-        sf::Style::Titlebar | sf::Style::Close);
+        sf::Style::Default);
     window.setFramerateLimit(60);
 
     sf::Font font;
@@ -300,7 +302,7 @@ int main() {
 
     // Columns centered between the two side panels (HUD=330px, Analytics=475px)
     auto rebuildCams = [&](std::array<Camera,4>& cams) {
-        float winW    = (float)window.getSize().x;
+        float winW    = (float)W;
         float areaX0  = 340.0f;                      // right edge of HUD panel
         float areaX1  = winW - 490.0f;               // left edge of analytics panel
         float areaW   = areaX1 - areaX0;
@@ -316,6 +318,7 @@ int main() {
     bool launched     = false;
     bool waitingPreset = false;
 
+    bool showGuide = false;
     sf::Clock clock;
 
     auto resetAll = [&]() {
@@ -332,7 +335,14 @@ int main() {
     while (window.isOpen()) {
         sf::Event ev;
         while (window.pollEvent(ev)) {
-            if (ev.type == sf::Event::Closed) window.close();
+            if (ev.type == sf::Event::KeyPressed && ev.key.code == sf::Keyboard::F1) {
+                showGuide = !showGuide;
+                clock.restart();
+                continue;
+            }
+            if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
+                continue;
+            if (ev.type == sf::Event::Closed) return 0;
             if (ev.type == sf::Event::KeyPressed) {
                 auto& sel = bodies[selected];
 
@@ -354,7 +364,7 @@ int main() {
                 }
 
                 switch (ev.key.code) {
-                    case sf::Keyboard::Escape: window.close(); break;
+                    case sf::Keyboard::Escape: return 0;
 
                     case sf::Keyboard::Num1: selected=0; break;
                     case sf::Keyboard::Num2: selected=1; break;
@@ -395,21 +405,18 @@ int main() {
                         break;
 
                     case sf::Keyboard::F11:
-                        if (window.getSize().x == W)
-                            window.create(sf::VideoMode::getDesktopMode(),
-                                "MajoranaLab — Free Fall / UAM", sf::Style::Fullscreen);
-                        else
-                            window.create(sf::VideoMode(W,H),
-                                "MajoranaLab — Free Fall / UAM",
-                                sf::Style::Titlebar | sf::Style::Close);
-                        window.setFramerateLimit(60);
-                        rebuildCams(cams);
+                        fullscreenMode.toggle(window, "MajoranaLab — Free Fall / UAM");
                         break;
 
                     default: break;
                 }
             }
         }
+        if (showGuide) {
+            ui::drawGuide(window, font, majorana::study::fall);
+            continue;
+        }
+
 
         float dt = clock.restart().asSeconds();
         dt = std::min(dt, 0.05f);
@@ -436,10 +443,11 @@ int main() {
 
         // ── Draw ─────────────────────────────────────────────
         window.clear(sf::Color(10,10,18));
+        ui::Layout layout(window, {300, 0, 450, 760}, {340, 760}, {490, 420});
 
         // Ground line (full width)
         float groundScreen = topY + GROUND_Y * scale;
-        float winW = (float)window.getSize().x;
+        float winW = (float)W;
         sf::Vertex gline[] = {
             { {0.f, groundScreen}, sf::Color(100,80,50) },
             { {winW, groundScreen}, sf::Color(100,80,50) }
@@ -449,7 +457,7 @@ int main() {
         // Ground label
         sf::Text glbl("y = " + std::to_string((int)GROUND_Y) + " m", font, 11);
         glbl.setFillColor(sf::Color(100,80,50));
-        glbl.setPosition(winW - 80, groundScreen + 3);
+        glbl.setPosition(640, groundScreen + 3);
         window.draw(glbl);
 
         // Columns
@@ -515,7 +523,7 @@ int main() {
 
             // LANDED stamp
             if (b.landed) {
-                sf::Text lnd("✓", font, 14);
+                sf::Text lnd(ui::utf8("✓"), font, 14);
                 lnd.setFillColor(sf::Color(255,180,80));
                 lnd.setPosition(cams[i].toScreen(0, GROUND_Y).x + 10,
                                 groundScreen - 20);
@@ -523,8 +531,10 @@ int main() {
             }
         }
 
+        layout.showControls();
         drawGravityLegend(window, font, waitingPreset, selected, bodies);
         drawHUD(window, font, bodies, selected, launched, waitingPreset);
+        layout.showDetails();
         drawAnalytics(window, font, bodies, launched);
 
         window.display();

@@ -1,3 +1,4 @@
+#include "../GuideView.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/NewtonsCradle/main.cpp
@@ -85,14 +86,14 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     sf::RectangleShape panel({310.f, 530.f});
     panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(100,100,255));
+    panel.setOutlineColor(sf::Color(75,150,210));
     panel.setOutlineThickness(2);
     panel.setPosition(15, 15);
     win.draw(panel);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz = 14) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x, y);
         win.draw(t);
@@ -121,7 +122,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         ss.str(""); ss << "Pulling : " << pulled_right << " ball(s) RIGHT";
         txt(ss.str(), x, y, sf::Color(255,180,100)); y += 18;
     } else {
-        txt("Ready — press 1-5 to pull", x, y, sf::Color(100,100,130)); y += 18;
+        txt("Ready — press 1-5 to pull", x, y, sf::Color(164,178,205)); y += 18;
     }
     sep(y); y += 10;
 
@@ -161,7 +162,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     hint("Space      : release / reset pull", y); y+=14;
     hint("R          : full reset",            y); y+=14;
     hint("E          : toggle damping",        y); y+=14;
-    hint("F11        : fullscreen",            y); y+=14;
+    hint("F1 Guide   F11 Fullscreen",            y); y+=14;
     hint("Esc        : quit",                  y);
 }
 
@@ -170,18 +171,18 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    const std::vector<Ball>& balls, bool elastic,
                    double t_sim) {
     float pw = 470.f, ph = 480.f;
-    float px = win.getSize().x - pw - 15.f, py = 15.f;
+    float px = 15.f, py = 15.f;
 
     sf::RectangleShape bg({pw, ph});
     bg.setFillColor(sf::Color(20,20,30,230));
-    bg.setOutlineColor(sf::Color(255,150,50));
+    bg.setOutlineColor(sf::Color(65,195,172));
     bg.setOutlineThickness(2);
     bg.setPosition(px, py);
     win.draw(bg);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz = 13) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x, y);
         win.draw(t);
@@ -252,8 +253,8 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 void drawKEGraph(sf::RenderWindow& win, const sf::Font& font,
                  const std::deque<float>& ke_hist, float ke_max) {
     float gw = 260.f, gh = 90.f;
-    float gx = win.getSize().x / 2.f - gw / 2.f;
-    float gy = win.getSize().y - gh - 20.f;
+    float gx = 120.f;
+    float gy = 535.f;
 
     sf::RectangleShape bg({gw, gh});
     bg.setFillColor(sf::Color(15,15,25,220));
@@ -286,9 +287,10 @@ void drawKEGraph(sf::RenderWindow& win, const sf::Font& font,
 // =============================================================
 int main() {
     const unsigned W = 1200, H = 760;
+    ui::Fullscreen fullscreenMode;
     sf::RenderWindow window(sf::VideoMode(W, H),
         "MajoranaLab -- Newton's Cradle",
-        sf::Style::Titlebar | sf::Style::Close);
+        sf::Style::Default);
     window.setFramerateLimit(60);
 
     sf::Font font;
@@ -306,7 +308,6 @@ int main() {
         }
     }
 
-    bool isFullscreen = false;
     bool elastic = true;
 
     // ── Ball colours ──────────────────────────────────────────
@@ -324,7 +325,7 @@ int main() {
 
     auto initBalls = [&](std::vector<Ball>& balls) {
         balls.resize(N);
-        float cx = (float)window.getSize().x / 2.f;
+        float cx = (float)W / 2.f;
         float cy = 160.f; // pivot y
         float spacing = BALL_R * 2.f;
 
@@ -378,16 +379,24 @@ int main() {
         ke_initial = ke; ke_max = std::max(ke_max, ke);
     };
 
+    bool showGuide = false;
     sf::Clock clock;
 
     while (window.isOpen()) {
         sf::Event ev;
         while (window.pollEvent(ev)) {
-            if (ev.type == sf::Event::Closed) window.close();
+            if (ev.type == sf::Event::KeyPressed && ev.key.code == sf::Keyboard::F1) {
+                showGuide = !showGuide;
+                clock.restart();
+                continue;
+            }
+            if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
+                continue;
+            if (ev.type == sf::Event::Closed) return 0;
             if (ev.type == sf::Event::KeyPressed) {
                 bool shift = ev.key.shift;
                 switch (ev.key.code) {
-                    case sf::Keyboard::Escape: window.close(); break;
+                    case sf::Keyboard::Escape: return 0;
                     case sf::Keyboard::R:
                         initBalls(balls);
                         pulled_left = pulled_right = 0;
@@ -413,23 +422,17 @@ int main() {
                     case sf::Keyboard::Num5: case sf::Keyboard::Numpad5:
                         pull(shift?0:5, shift?5:0); break;
                     case sf::Keyboard::F11:
-                        isFullscreen = !isFullscreen;
-                        if (isFullscreen)
-                            window.create(sf::VideoMode::getDesktopMode(),
-                                "MajoranaLab -- Newton's Cradle", sf::Style::Fullscreen);
-                        else
-                            window.create(sf::VideoMode(W, H),
-                                "MajoranaLab -- Newton's Cradle",
-                                sf::Style::Titlebar | sf::Style::Close);
-                        window.setFramerateLimit(60);
-                        initBalls(balls);
-                        pulled_left = pulled_right = 0;
-                        running = false;
+                        fullscreenMode.toggle(window, "MajoranaLab -- Newton's Cradle");
                         break;
                     default: break;
                 }
             }
         }
+        if (showGuide) {
+            ui::drawGuide(window, font, majorana::study::cradle);
+            continue;
+        }
+
 
         float dt = clock.restart().asSeconds();
         dt = std::min(dt, 0.05f);
@@ -505,10 +508,11 @@ int main() {
 
         // ── Draw ──────────────────────────────────────────────
         window.clear(sf::Color(10, 10, 18));
+        ui::Layout layout(window, {280, 70, 640, 440}, {340, 560}, {500, 655});
 
         // Ceiling bar
         {
-            float cx = (float)window.getSize().x / 2.f;
+            float cx = (float)W / 2.f;
             float bar_w = (N+1) * BALL_R * 2.f + 60.f;
             sf::RectangleShape bar({bar_w, 16.f});
             bar.setFillColor(sf::Color(80,70,60));
@@ -575,7 +579,7 @@ int main() {
 
         // Momentum bar at bottom of simulation area
         {
-            float cx = (float)window.getSize().x / 2.f;
+            float cx = (float)W / 2.f;
             float by = 440.f;
             float bw = 200.f;
 
@@ -600,10 +604,12 @@ int main() {
             window.draw(plbl);
         }
 
-        drawKEGraph(window, font, ke_hist, ke_max);
+        layout.showControls();
         drawHUD(window, font, balls, elastic, pulled_left, pulled_right);
+        layout.showDetails();
         drawAnalytics(window, font, balls, elastic, t_sim);
 
+        drawKEGraph(window, font, ke_hist, ke_max);
         window.display();
     }
     return 0;

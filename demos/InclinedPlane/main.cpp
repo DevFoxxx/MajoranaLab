@@ -1,3 +1,4 @@
+#include "../GuideView.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/InclinedPlane/main.cpp
@@ -72,14 +73,14 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     sf::RectangleShape panel({310.f, 520.f});
     panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(100,100,255));
+    panel.setOutlineColor(sf::Color(75,150,210));
     panel.setOutlineThickness(2);
     panel.setPosition(15, 15);
     win.draw(panel);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz = 14) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x, y);
         win.draw(t);
@@ -150,7 +151,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         txt("t     : ", x, y, sf::Color(180,180,200)); txt(ss.str(), x+75, y, sf::Color(200,200,220)); y+=18;
         if (at_bottom) { txt("REACHED BOTTOM", x, y, sf::Color(255,220,50)); y+=18; }
     } else {
-        txt("-- press Space to launch --", x, y, sf::Color(100,100,130)); y+=18;
+        txt("-- press Space to launch --", x, y, sf::Color(164,178,205)); y+=18;
     }
     sep(y); y += 10;
 
@@ -164,7 +165,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     hint("M/Shift+M  : mass  +/- 0.5 kg", y); y+=14;
     hint("Space      : launch / reset", y); y+=14;
     hint("R          : reset defaults", y); y+=14;
-    hint("F11        : fullscreen", y); y+=14;
+    hint("F1 Guide   F11 Fullscreen", y); y+=14;
     hint("Esc        : quit", y);
 
     if (paused && launched) {
@@ -177,18 +178,18 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    float theta_deg, float mu_s, float mu_k,
                    float mass, float v, float t_sim, bool launched) {
     float pw = 470.f, ph = 420.f;
-    float px = win.getSize().x - pw - 15.f, py = 15.f;
+    float px = 15.f, py = 15.f;
 
     sf::RectangleShape bg({pw, ph});
     bg.setFillColor(sf::Color(20,20,30,230));
-    bg.setOutlineColor(sf::Color(255,150,50));
+    bg.setOutlineColor(sf::Color(65,195,172));
     bg.setOutlineThickness(2);
     bg.setPosition(px, py);
     win.draw(bg);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz = 13) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x, y);
         win.draw(t);
@@ -283,8 +284,8 @@ void drawVelocityGraph(sf::RenderWindow& win, const sf::Font& font,
                        const std::deque<float>& v_history,
                        float t_sim, float v_max) {
     float gw = 260.f, gh = 90.f;
-    float gx = win.getSize().x / 2.f - gw / 2.f;
-    float gy = win.getSize().y - gh - 20.f;
+    float gx = 120.f;
+    float gy = 480.f;
 
     sf::RectangleShape bg({gw, gh});
     bg.setFillColor(sf::Color(15,15,25,220));
@@ -326,9 +327,10 @@ void drawVelocityGraph(sf::RenderWindow& win, const sf::Font& font,
 // =============================================================
 int main() {
     const unsigned W = 1200, H = 760;
+    ui::Fullscreen fullscreenMode;
     sf::RenderWindow window(sf::VideoMode(W, H),
         "MajoranaLab -- Inclined Plane",
-        sf::Style::Titlebar | sf::Style::Close);
+        sf::Style::Default);
     window.setFramerateLimit(60);
 
     sf::Font font;
@@ -359,7 +361,6 @@ int main() {
     bool  sliding   = false;
     bool  at_bottom = false;
     bool  paused    = false;
-    bool  isFullscreen = false;
 
     const float SLOPE_LEN = 80.f;  // meters
     const float G = 9.81f;
@@ -377,8 +378,8 @@ int main() {
     auto rebuildGeom = [&](sf::Vector2f& slope_origin,
                             sf::Vector2f& slope_dir_screen,
                             float& px_per_m) {
-        float winW = (float)window.getSize().x;
-        float winH = (float)window.getSize().y;
+        float winW = (float)W;
+        float winH = (float)H;
         float theta = theta_deg * std::numbers::pi_v<float> / 180.f;
 
         // Slope occupies center-left area between HUD and analytics
@@ -407,6 +408,7 @@ int main() {
     float px_per_m;
     rebuildGeom(slope_origin, slope_dir_screen, px_per_m);
 
+    bool showGuide = false;
     sf::Clock clock;
 
     auto resetSim = [&]() {
@@ -419,10 +421,17 @@ int main() {
     while (window.isOpen()) {
         sf::Event ev;
         while (window.pollEvent(ev)) {
-            if (ev.type == sf::Event::Closed) window.close();
+            if (ev.type == sf::Event::KeyPressed && ev.key.code == sf::Keyboard::F1) {
+                showGuide = !showGuide;
+                clock.restart();
+                continue;
+            }
+            if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
+                continue;
+            if (ev.type == sf::Event::Closed) return 0;
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
-                    case sf::Keyboard::Escape: window.close(); break;
+                    case sf::Keyboard::Escape: return 0;
                     case sf::Keyboard::Space:
                         if (!launched) {
                             float theta = theta_deg * std::numbers::pi_v<float> / 180.f;
@@ -460,21 +469,17 @@ int main() {
                         else              mass = std::min(mass + 0.5f, 50.f);
                         resetSim(); break;
                     case sf::Keyboard::F11:
-                        isFullscreen = !isFullscreen;
-                        if (isFullscreen)
-                            window.create(sf::VideoMode::getDesktopMode(),
-                                "MajoranaLab -- Inclined Plane", sf::Style::Fullscreen);
-                        else
-                            window.create(sf::VideoMode(W, H),
-                                "MajoranaLab -- Inclined Plane",
-                                sf::Style::Titlebar | sf::Style::Close);
-                        window.setFramerateLimit(60);
-                        rebuildGeom(slope_origin, slope_dir_screen, px_per_m);
+                        fullscreenMode.toggle(window, "MajoranaLab -- Inclined Plane");
                         break;
                     default: break;
                 }
             }
         }
+        if (showGuide) {
+            ui::drawGuide(window, font, majorana::study::incline);
+            continue;
+        }
+
 
         float dt = clock.restart().asSeconds();
         dt = std::min(dt, 0.05f);
@@ -505,19 +510,20 @@ int main() {
 
         // ── Draw ──────────────────────────────────────────────
         window.clear(sf::Color(10, 10, 18));
+        ui::Layout layout(window, {270, 0, 500, 700}, {340, 680}, {500, 610});
 
         // Background grid (subtle)
-        for (float x = 340; x < window.getSize().x - 490; x += 30) {
+        for (float x = 340; x < W - 490; x += 30) {
             sf::Vertex v[] = {
                 {{x, 0}, sf::Color(25,25,35)},
-                {{x, (float)window.getSize().y}, sf::Color(25,25,35)}
+                {{x, (float)H}, sf::Color(25,25,35)}
             };
             window.draw(v, 2, sf::Lines);
         }
-        for (float y = 0; y < (float)window.getSize().y; y += 30) {
+        for (float y = 0; y < (float)H; y += 30) {
             sf::Vertex v[] = {
                 {{340, y}, sf::Color(25,25,35)},
-                {{(float)window.getSize().x - 490, y}, sf::Color(25,25,35)}
+                {{(float)W - 490, y}, sf::Color(25,25,35)}
             };
             window.draw(v, 2, sf::Lines);
         }
@@ -610,18 +616,8 @@ int main() {
         // Force scale: 1 N -> 1.5 px
         float fs = 1.5f;
 
-        // Normal direction (perpendicular to slope, pointing away from surface)
-        // In screen space: slope goes (cos θ, sin θ), normal is (-sin θ, cos θ)
-        // But screen y is downward, so normal away from surface = (-sin θ, -cos θ) ... let's think:
-        // slope_dir_screen = (cos θ, sin θ)  [right and down]
-        // Normal to slope pointing UP-LEFT (away from surface) = (-sin θ, cos θ) rotated...
-        // Perpendicular CCW to (cos θ, sin θ) = (-sin θ, cos θ)
-        // But surface is below the body, so normal points UP relative to slope = (-sin θ, cos θ)
-        // In standard screen coordinates (y down): (-sin θ, cos θ) points up-right = correct for slope going right-down
-        // Actually we need the normal pointing AWAY from the filled ground triangle
-        // Ground is below/right of slope line, so normal from body toward upper-left: (-sin θ, -cos θ)? Let's just
-        // use perpendicular that has negative y component (points upward on screen = -y):
-        sf::Vector2f n_dir(-std::sin(theta), -std::cos(theta)); // screen normal away from surface
+        // Rotate the slope tangent towards the top of the screen.
+        const sf::Vector2f n_dir(slope_dir_screen.y, -slope_dir_screen.x);
 
         float N_mag   = static_cast<float>(incline::normalForce(mass, theta, G));
         float Fd_mag  = static_cast<float>(incline::drivingForce(mass, theta, G));
@@ -651,7 +647,7 @@ int main() {
 
         // ── Force labels ──────────────────────────────────────
         auto flabel = [&](const std::string& s, sf::Vector2f pos, sf::Color col) {
-            sf::Text t(s, font, 11);
+            sf::Text t(ui::utf8(s), font, 11);
             t.setFillColor(col);
             t.setPosition(pos);
             window.draw(t);
@@ -668,7 +664,7 @@ int main() {
         float block_hw = 14.f;
         sf::ConvexShape block(4);
         // Draw a square aligned with the slope
-        sf::Vector2f perp(-std::sin(theta), -std::cos(theta)); // up from slope
+        const auto perp = n_dir;
         block.setPoint(0, body_screen - slope_dir_screen * block_hw - perp * block_hw);
         block.setPoint(1, body_screen + slope_dir_screen * block_hw - perp * block_hw);
         block.setPoint(2, body_screen + slope_dir_screen * block_hw + perp * block_hw);
@@ -688,15 +684,17 @@ int main() {
         }
 
         // ── Panels ────────────────────────────────────────────
-        drawVelocityGraph(window, font, v_history, t_sim, v_max_seen);
+        layout.showControls();
         drawHUD(window, font, theta_deg, mu_s, mu_k, mass,
                 body_vel, t_sim, launched, sliding, paused, at_bottom);
+        layout.showDetails();
         drawAnalytics(window, font, theta_deg, mu_s, mu_k, mass,
                       body_vel, t_sim, launched);
 
         // ── Legend ────────────────────────────────────────────
         {
-            float lx = 340.f, ly = window.getSize().y - 115.f;
+            layout.showControls();
+            float lx = 15.f, ly = 555.f;
             sf::RectangleShape lb({240.f, 100.f});
             lb.setFillColor(sf::Color(15,15,25,210));
             lb.setOutlineColor(sf::Color(80,80,100));
@@ -705,7 +703,7 @@ int main() {
             window.draw(lb);
 
             auto leg = [&](const std::string& s, float x, float y, sf::Color c) {
-                sf::Text t(s, font, 11);
+                sf::Text t(ui::utf8(s), font, 11);
                 t.setFillColor(c);
                 t.setPosition(x, y);
                 window.draw(t);
@@ -718,6 +716,8 @@ int main() {
             leg("-- = Net force",        lx+8, ly+78, sf::Color(255,255,255,180));
         }
 
+        layout.showDetails();
+        drawVelocityGraph(window, font, v_history, t_sim, v_max_seen);
         window.display();
     }
     return 0;

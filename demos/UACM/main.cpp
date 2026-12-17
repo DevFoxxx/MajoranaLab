@@ -1,3 +1,4 @@
+#include "../GuideView.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/UACM/main.cpp
@@ -103,7 +104,7 @@ void drawOmegaPlot(sf::RenderWindow& win, const sf::Font& font,
     bg.setPosition(px,py);
     win.draw(bg);
 
-    sf::Text lbl("ω(t)  [rad/s]", font, 12);
+    sf::Text lbl(ui::utf8("ω(t)  [rad/s]"), font, 12);
     lbl.setFillColor(sf::Color(150,200,255));
     lbl.setPosition(px+8, py+4);
     win.draw(lbl);
@@ -127,16 +128,16 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
              float at, float an, float atot,
              float T_current, bool paused) {
 
-    sf::RectangleShape panel({280.f, 380.f});
+    sf::RectangleShape panel({300.f, 420.f});
     panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(100,100,255));
+    panel.setOutlineColor(sf::Color(75,150,210));
     panel.setOutlineThickness(2);
     panel.setPosition(15,15);
     win.draw(panel);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz=15) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x,y);
         win.draw(t);
@@ -182,12 +183,12 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     sep.setPosition(x,y); win.draw(sep); y+=10;
 
     auto hint = [&](const std::string& s, float yy) {
-        txt(s, x, yy, sf::Color(100,100,130),11);
+        txt(s, x, yy, sf::Color(164,178,205),11);
     };
     hint("Up/Down: alpha +/-", y); y+=14;
     hint("R/Shift+R: radius +/-", y); y+=14;
-    hint("Space: pause  / reset", y); y+=14;
-    hint("F11: Fullscreen", y); y += 14;
+    hint("Space: start / pause", y); y+=14;
+    hint("F1 Guide   F11 Fullscreen", y); y += 14;
     hint("Esc: quit", y);
 
     if (paused) {
@@ -198,19 +199,19 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    float R, float alpha, float omega,
                    float at, float an, float atot, float t) {
-    float pw=480.f, ph=360.f;
-    float px=win.getSize().x-pw-15, py=15;
+    float pw=480.f, ph=400.f;
+    float px=15.f, py=15;
 
     sf::RectangleShape bg({pw,ph});
     bg.setFillColor(sf::Color(20,20,30,225));
-    bg.setOutlineColor(sf::Color(255,150,50));
+    bg.setOutlineColor(sf::Color(65,195,172));
     bg.setOutlineThickness(2);
     bg.setPosition(px,py);
     win.draw(bg);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz=13) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x,y);
         win.draw(t);
@@ -265,9 +266,10 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 
 int main() {
     const unsigned W=1200, H=700;
+    ui::Fullscreen fullscreenMode;
     sf::RenderWindow window(sf::VideoMode(W,H),
         "MajoranaLab — UACM",
-        sf::Style::Titlebar | sf::Style::Close);
+        sf::Style::Default);
     window.setFramerateLimit(60);
 
     sf::Font font;
@@ -286,9 +288,9 @@ int main() {
     }
 
     Camera cam;
-    cam.cx = window.getSize().x / 2.0f;
-    cam.cy = window.getSize().y / 2.0f;
-    cam.scale = 6.0f; 
+    cam.cx = W / 2.0f;
+    cam.cy = H / 2.0f;
+    cam.scale = 3.6f;
 
     float R     = 40.0f;
     float alpha = 0.2f;   // rad/s²
@@ -303,6 +305,7 @@ int main() {
     const size_t TRAIL_MAX = 400;
     const size_t HIST_MAX  = 300;
 
+    bool showGuide = false;
     sf::Clock clock;
 
     auto reset = [&]() {
@@ -315,10 +318,17 @@ int main() {
     while (window.isOpen()) {
         sf::Event ev;
         while (window.pollEvent(ev)) {
-            if (ev.type == sf::Event::Closed) window.close();
+            if (ev.type == sf::Event::KeyPressed && ev.key.code == sf::Keyboard::F1) {
+                showGuide = !showGuide;
+                clock.restart();
+                continue;
+            }
+            if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
+                continue;
+            if (ev.type == sf::Event::Closed) return 0;
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
-                    case sf::Keyboard::Escape: window.close(); break;
+                    case sf::Keyboard::Escape: return 0;
 
                     case sf::Keyboard::Space:
                         if (!started) { started=true; clock.restart(); }
@@ -340,15 +350,7 @@ int main() {
                         break;
 
                     case sf::Keyboard::F11:
-                        if (window.getSize().x == 1200) {
-                            window.create(sf::VideoMode::getDesktopMode(), "MajoranaLab — UACM", sf::Style::Fullscreen);
-                        } else {
-                            window.create(sf::VideoMode(1200, 700), "MajoranaLab — UACM", sf::Style::Titlebar | sf::Style::Close);
-                        }
-                        window.setFramerateLimit(60);
-                        cam.cx = window.getSize().x / 2.0f;
-                        cam.cy = window.getSize().y / 2.0f;
-                        trail.clear(); omega_hist.clear();
+                        fullscreenMode.toggle(window, "MajoranaLab — UACM");
                         break;
 
                     case sf::Keyboard::BackSpace:
@@ -358,6 +360,11 @@ int main() {
                 }
             }
         }
+        if (showGuide) {
+            ui::drawGuide(window, font, majorana::study::accelerated);
+            continue;
+        }
+
 
         float dt = clock.restart().asSeconds();
         dt = std::min(dt, 0.05f);
@@ -398,8 +405,9 @@ int main() {
 
         // ── Draw ─────────────────────────────────────────────
         window.clear(sf::Color(10,10,18));
+        ui::Layout layout(window, {250, 0, 700, 700}, {340, 610}, {510, 430});
 
-        drawGrid(window, cam, window.getSize().x, window.getSize().y, 10.0f);
+        drawGrid(window, cam, W, H, 10.0f);
         drawCircleOutline(window, cam, R);
 
         // Trail — color shifts from blue to cyan as ω grows
@@ -452,12 +460,6 @@ int main() {
         ball.setPosition(cam.toScreen(px,py));
         window.draw(ball);
 
-        drawHUD(window, font, R, alpha, omega, theta,
-                at, an, atot, simTime, paused);
-        drawAnalytics(window, font, R, alpha, omega, at, an, atot, simTime);
-        drawOmegaPlot(window, font, omega_hist,
-                      15, H-160.f, 300.f, 140.f);
-
         if (!started) {
             sf::Text msg("Press SPACE to start   |   BackSpace to reset",
                          font, 14);
@@ -465,6 +467,14 @@ int main() {
             msg.setPosition(W/2.0f - 200, H-30);
             window.draw(msg);
         }
+
+        layout.showControls();
+        drawOmegaPlot(window, font, omega_hist,
+                      15, 455.f, 300.f, 140.f);
+        drawHUD(window, font, R, alpha, omega, theta,
+                at, an, atot, simTime, paused);
+        layout.showDetails();
+        drawAnalytics(window, font, R, alpha, omega, at, an, atot, simTime);
 
         window.display();
     }
