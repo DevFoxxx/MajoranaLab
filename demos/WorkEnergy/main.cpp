@@ -1,3 +1,4 @@
+#include "../GuideView.hpp"
 // =============================================================
 //  MajoranaLab :: demos/WorkEnergy/main.cpp
 //
@@ -223,14 +224,14 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     float panelW = 300.f, panelH = 650.f;
     sf::RectangleShape panel({panelW, panelH});
     panel.setFillColor(sf::Color(15,15,25,240));
-    panel.setOutlineColor(sf::Color(100,100,255));
+    panel.setOutlineColor(sf::Color(75,150,210));
     panel.setOutlineThickness(2);
     panel.setPosition(15, 15);
     win.draw(panel);
     
     auto txt = [&](const std::string& s, float px, float py,
                    sf::Color col, int sz = 14) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(px, py);
         win.draw(t);
@@ -332,7 +333,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     // Controls
     txt("CONTROLS", px, py, sf::Color(200,200,100), 12); py += 18;
     auto hint = [&](const std::string& s, float y) {
-        txt(s, px, y, sf::Color(100,100,130), 11);
+        txt(s, px, y, sf::Color(164,178,205), 11);
     };
     hint("Left/Right : apply force", py); py += 14;
     hint("K/Shift+K  : F_app +/-5 N", py); py += 14;
@@ -343,7 +344,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     hint("T          : toggle friction", py); py += 14;
     hint("Space      : reset position", py); py += 14;
     hint("R          : reset all", py); py += 14;
-    hint("F11        : fullscreen", py); py += 14;
+    hint("F1 Guide   F11 Fullscreen", py); py += 14;
     hint("Esc        : quit", py);
 }
 
@@ -359,19 +360,19 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    float minPos, float maxPos,
                    bool frictionEnabled, bool springEnabled) {
     
-    float panelW = 380.f, panelH = 650.f;
-    float px = win.getSize().x - panelW - 15.f, py = 15.f;
+    float panelW = 400.f, panelH = 880.f;
+    float px = 15.f, py = 15.f;
     
     sf::RectangleShape panel({panelW, panelH});
     panel.setFillColor(sf::Color(20,20,30,240));
-    panel.setOutlineColor(sf::Color(255,150,50));
+    panel.setOutlineColor(sf::Color(65,195,172));
     panel.setOutlineThickness(2);
     panel.setPosition(px, py);
     win.draw(panel);
     
     auto txt = [&](const std::string& s, float x2, float y2,
                    sf::Color col, int sz = 13) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x2, y2);
         win.draw(t);
@@ -468,13 +469,13 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 // =============================================================
 int main() {
     const unsigned W = 1600, H = 900;
+    ui::Fullscreen fullscreenMode;
     sf::RenderWindow window(sf::VideoMode(W, H),
         "MajoranaLab -- Work-Energy Theorem",
-        sf::Style::Titlebar | sf::Style::Close);
+        sf::Style::Default);
     window.setFramerateLimit(60);
     window.setVerticalSyncEnabled(true);
     
-    bool fullscreen = false;
     
     // Font - stesso approccio di SpringOscillator
     sf::Font font;
@@ -542,15 +543,23 @@ int main() {
     float blockHalfW = 30.f;
     float blockHalfH = 20.f;
     
+    bool showGuide = false;
     sf::Clock clock;
     
     while (window.isOpen()) {
         sf::Event ev;
         while (window.pollEvent(ev)) {
-            if (ev.type == sf::Event::Closed) window.close();
+            if (ev.type == sf::Event::KeyPressed && ev.key.code == sf::Keyboard::F1) {
+                showGuide = !showGuide;
+                clock.restart();
+                continue;
+            }
+            if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
+                continue;
+            if (ev.type == sf::Event::Closed) return 0;
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
-                    case sf::Keyboard::Escape: window.close(); break;
+                    case sf::Keyboard::Escape: return 0;
                     
                     case sf::Keyboard::Space:
                         reset(false);  // reset position only
@@ -596,24 +605,18 @@ int main() {
                         break;
                         
                     case sf::Keyboard::F11:
-                        fullscreen = !fullscreen;
-                        if (fullscreen)
-                            window.create(sf::VideoMode::getDesktopMode(),
-                                "MajoranaLab -- Work-Energy Theorem",
-                                sf::Style::Fullscreen);
-                        else
-                            window.create(sf::VideoMode(W, H),
-                                "MajoranaLab -- Work-Energy Theorem",
-                                sf::Style::Titlebar | sf::Style::Close);
-                        window.setFramerateLimit(60);
-                        window.setVerticalSyncEnabled(true);
-                        reset(false);
+                        fullscreenMode.toggle(window, "MajoranaLab -- Work-Energy Theorem");
                         break;
                         
                     default: break;
                 }
             }
         }
+        if (showGuide) {
+            ui::drawGuide(window, font, majorana::study::work);
+            continue;
+        }
+
         
         float dt = clock.restart().asSeconds();
         dt = std::min(dt, 0.016f);
@@ -683,15 +686,16 @@ int main() {
         maxPos = std::max(maxPos, (float)block.position.x);
         
         // Wrap around (con reset graduale)
-        if (block.position.x > window.getSize().x - 200) block.position.x = 400;
+        if (block.position.x > W - 200) block.position.x = 400;
         if (block.position.x < 200) block.position.x = 400;
         
         // ── Draw ──────────────────────────────────────────────
         window.clear(sf::Color(10, 10, 18));
+        ui::Layout layout(window, {120, 120, 1360, 570}, {330, 680}, {430, 920});
         
         // Grid (simulation area only)
         float simLeft = 350.f;
-        float simRight = window.getSize().x - 350.f;
+        float simRight = W - 350.f;
         float simTop = 400.f;
         float simBottom = groundY + 50.f;
         
@@ -809,36 +813,38 @@ int main() {
                                  {{blockX, groundY-10.f}, {150,150,150,100}}};
         window.draw(posLine, 2, sf::Lines);
         
-        // Panels
-        drawHUD(window, font, mass, mu_k, F_app_mag,
-                Ek, workApplied, workFriction, Wnet, block.power(),
-                block.position.x, block.velocity.x, initialEk, 
-                frictionEnabled, springEnabled, k_spring);
-        
-        drawAnalytics(window, font, mass, mu_k, F_app_mag,
-                     Ek, workApplied, workFriction,
-                     block.velocity.x, block.position.x,
-                     ekHistory, netWorkHistory, forcePosHistory,
-                     maxEk, maxNetWork, maxForce, minPos, maxPos,
-                     frictionEnabled, springEnabled);
-        
         // Status indicators
         if (!frictionEnabled) {
             sf::Text frictionTxt("FRICTION OFF", font, 24);
             frictionTxt.setFillColor(sf::Color(150,150,150,150));
-            frictionTxt.setPosition(window.getSize().x/2 - 80, 200);
+            frictionTxt.setPosition(W/2 - 80, 200);
             window.draw(frictionTxt);
         }
         
         if (springEnabled) {
             sf::Text springTxt("SPRING FORCE ACTIVE", font, 18);
             springTxt.setFillColor(sf::Color(255,180,80,180));
-            springTxt.setPosition(window.getSize().x/2 - 100, 250);
+            springTxt.setPosition(W/2 - 100, 250);
             window.draw(springTxt);
         }
         
+        // Panels
+        layout.showControls();
+        drawHUD(window, font, mass, mu_k, F_app_mag,
+                Ek, workApplied, workFriction, Wnet, block.power(),
+                block.position.x, block.velocity.x, initialEk,
+                frictionEnabled, springEnabled, k_spring);
+
+        layout.showDetails();
+        drawAnalytics(window, font, mass, mu_k, F_app_mag,
+                     Ek, workApplied, workFriction,
+                     block.velocity.x, block.position.x,
+                     ekHistory, netWorkHistory, forcePosHistory,
+                     maxEk, maxNetWork, maxForce, minPos, maxPos,
+                     frictionEnabled, springEnabled);
+
         window.display();
     }
-    
+
     return 0;
 }

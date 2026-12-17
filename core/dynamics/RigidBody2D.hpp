@@ -21,6 +21,7 @@
 #include "../kinematics/Particle.hpp"
 #include "Force.hpp"
 #include "NewtonLaws.hpp"
+#include <algorithm>
 #include <vector>
 #include <string>
 #include <stdexcept>

@@ -54,7 +54,9 @@ Chapter II — Dynamics: Forces and Newton's Laws
 
 ### `demos/` — Interactive simulations
 
-Visual simulations where you can tune parameters in real time and observe how the physics changes. Each demo shows live equations alongside the animation.
+Press **F1** in any demo to freeze the simulation and open its study guide. Each guide pairs symbols with units, explains the model and suggests an experiment. Press **F1** again to return. The handbook includes the same notes alongside the derivations.
+
+All simulation windows can be resized or maximized. Wide windows place data beside the scene. Narrow windows move panels below it. The scene keeps its aspect ratio. In the eight classical mechanics demos, F11 toggles fullscreen and restores the previous window size.
 
 | Demo | Topic | Key feature |
 |------|-------|-------------|
@@ -66,10 +68,30 @@ Visual simulations where you can tune parameters in real time and observe how th
 | **NewtonsCradle** | Dynamics | Elastic collisions, momentum conservation |
 | **SpringOscillator** | Dynamics | SHM, phase portrait, damping modes |
 | **WorkEnergy** | Dynamics | W_net = ΔEk theorem, live verification |
+| **Orbits** | Gravitation | Kepler ellipse, areal velocity, third-body perturbations |
+| **Gas** | Thermodynamics | Pressure-volume diagram, heat, work and entropy |
+| **Flow** | Fluid dynamics | Venturi pressure and velocity, Reynolds number |
+
+### Interactive labs
+
+Run from the repository root after building. In the handbook use the arrows to scroll a topic and press `d` to launch its demo. All three labs use Space to pause, R to reset and Esc to exit.
+
+| Executable in `build/demos/Labs/` | Handbook IDs | Controls |
+|---|---|---|
+| `orbits_demo` | `gravity`, `kepler`, `nbody` | Left/right change initial eccentricity. N toggles a third mass and restarts the orbit. |
+| `gas_demo` | `ideal_gas`, `entropy` | 1–4 select isothermal, adiabatic, isobaric or isochoric paths. Left/right set the final volume ratio (temperature ratio at constant volume). |
+| `flow_demo` | `venturi`, `viscosity` | Left/right vary throat radius. Up/down change the flow rate. |
+
+Try `./build/handbook/majorana-handbook show entropy`. Compare isothermal and adiabatic expansion from the same initial state. The gold point marks the start and the green curve shows the path taken.
 
 ### `core/` — C++ physics library
 
-Header-only library implementing classical mechanics from scratch.
+The header-only library uses SI units by default.
+
+- `gravity/Orbit.hpp` implements inverse-square forces, escape and orbital speeds, Kepler periods and pairwise N-body velocity Verlet integration. The demo uses normalized units with G = 1. Point masses must stay distinct. Close encounters require smaller time steps.
+- `thermal/IdealGas.hpp` models reversible processes at constant molar heat capacity. Positive work leaves the gas and positive heat enters it. Entropy is reported for the gas.
+- `fluids/Flow.hpp` covers continuity, Bernoulli pressure, Reynolds number and laminar Poiseuille flow. The Venturi visualization assumes steady incompressible flow without losses. Tracers illustrate relative speeds. The laminar pipe law is a separate calculation.
+
 No graphics, no external dependencies — just C++20 and the standard library.
 
 **Kinematics module** (`core/kinematics/`): Particle, Integrator (Euler/Symplectic/RK4), PlaneMotion (URM, UAM, projectile, UCM, UACM).
@@ -85,13 +107,13 @@ No graphics, no external dependencies — just C++20 and the standard library.
 | `core/` | none | C++20 stdlib only |
 | `tests/` | Google Test | auto-downloaded by CMake |
 | `handbook/` | FTXUI | auto-downloaded by CMake |
-| `demos/` | SFML 2.5 | `apt install` |
+| `demos/` | SFML 2.5.1 | CMake FetchContent |
 
 ```bash
-sudo apt install cmake g++ git libsfml-dev
+sudo apt install cmake g++ git libgl-dev libx11-dev libxrandr-dev libxcursor-dev libudev-dev libfreetype-dev
 ```
 
-Google Test and FTXUI are fetched automatically on first build.
+The first configure downloads SFML, Google Test and FTXUI from GitHub. The build below disables unused audio and network modules.
 
 ---
 
@@ -100,11 +122,12 @@ Google Test and FTXUI are fetched automatically on first build.
 ```bash
 git clone https://github.com/DevFoxxx/MajoranaLab.git
 cd MajoranaLab
-cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DSFML_BUILD_AUDIO=OFF -DSFML_BUILD_NETWORK=OFF
+cmake --build build -j4
+ctest --test-dir build --output-on-failure --no-tests=error
 ```
 
-All binaries end up in `build/`.
+All binaries end up in `build/`. After editing sources, repeat the build and test commands. In the configured MajoranaLab cloud workspace, run `. /workspace/majorana-sdk/activate` first in each shell and use the existing build directory.
 
 ---
 
@@ -136,11 +159,15 @@ All binaries end up in `build/`.
 ## 🧪 Tests
 
 ```bash
-cd build && ctest --output-on-failure
+ctest --test-dir build --output-on-failure
 
 # Individual suites
 ./build/tests/test_PlaneMotion
 ./build/tests/test_Dynamics
+./build/tests/test_Labs
+
+# Optional Linux window checks (requires Xvfb, xauth and xdotool)
+bash tests/check_window_resize.sh
 ```
 
 ---
@@ -163,7 +190,7 @@ cmake -B build -DMAJORANA_BUILD_TESTS=OFF       # skip GTest download
 
 ## 🗺️ Roadmap
 
-### Phase I — Classical Mechanics (current)
+### Phase I — Classical Mechanics
 
 | Component | Handbook | Demo | Status |
 |-----------|:--------:|:----:|--------|
@@ -171,15 +198,15 @@ cmake -B build -DMAJORANA_BUILD_TESTS=OFF       # skip GTest download
 | Newton's Laws & Dynamics | ✅ | ✅ | Done |
 | Work, Energy & Power | ✅ | ✅ | Done |
 | Oscillators (SHM) | ✅ | ✅ | Done |
-| Gravitation & Orbits | ⏳ | ⏳ | Next |
+| Gravitation & Orbits | ✅ | ✅ | Done |
 
 ### Phase II — Gravity & Thermodynamics
 
-| Component | Status |
-|-----------|--------|
-| Orbital Mechanics (Kepler, N-Body) | Planned |
-| Thermodynamics & Entropy | Planned |
-| Fluid Dynamics | Planned |
+| Component | Handbook | Demo | Status |
+|-----------|----------|------|--------|
+| Orbital Mechanics (Kepler, N-Body) | `kepler`, `nbody` | `orbits_demo` | Done |
+| Thermodynamics & Entropy | `ideal_gas`, `entropy` | `gas_demo` | Done |
+| Fluid Dynamics | `venturi`, `viscosity` | `flow_demo` | Done |
 
 ### Phase III — Electromagnetism & Light
 
@@ -204,8 +231,11 @@ cmake -B build -DMAJORANA_BUILD_TESTS=OFF       # skip GTest download
 ```
 MajoranaLab/
 ├── core/
-│   ├── math/           Vec2.hpp
+│   ├── math/           Vector2.hpp
 │   ├── kinematics/     Particle.hpp, Integrator.hpp, PlaneMotion.hpp
+│   ├── gravity/        Orbit.hpp
+│   ├── thermal/        IdealGas.hpp
+│   ├── fluids/         Flow.hpp
 │   └── dynamics/       Force.hpp, NewtonLaws.hpp, Weight.hpp,
 │                       Friction.hpp, InclinedPlane.hpp, Spring.hpp,
 │                       RigidBody2D.hpp
@@ -217,17 +247,18 @@ MajoranaLab/
 │   ├── InclinedPlane/
 │   ├── NewtonsCradle/
 │   ├── SpringOscillator/
-│   └── WorkEnergy/
+│   ├── WorkEnergy/
+│   └── Labs/
 ├── handbook/
-│   ├── chapters/       kinematics.hpp, dynamics.hpp
+│   ├── chapters/       kinematics.hpp, dynamics.hpp, labs.hpp
 │   ├── Topic.hpp
 │   ├── TopicRegistry.hpp
 │   └── main.cpp
 ├── tests/
 │   ├── test_PlaneMotion.cpp
-│   └── test_Dynamics.cpp
+│   ├── test_Dynamics.cpp
+│   └── test_Labs.cpp
 ├── CMakeLists.txt
-├── BUILDING.md
 └── README.md
 ```
 

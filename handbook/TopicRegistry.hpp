@@ -8,6 +8,7 @@
 #include "Topic.hpp"
 #include "chapters/kinematics.hpp"
 #include "chapters/dynamics.hpp"
+#include "chapters/labs.hpp"
 #include <vector>
 #include <string>
 #include <algorithm>
@@ -26,6 +27,9 @@ public:
             "Chapter II — Dynamics: Forces and Newton's Laws",
             dynamicsTopics()
         });
+        chapters_.push_back(gravityChapter());
+        chapters_.push_back(thermalChapter());
+        chapters_.push_back(fluidChapter());
     }
 
     const std::vector<Chapter>& chapters() const { return chapters_; }

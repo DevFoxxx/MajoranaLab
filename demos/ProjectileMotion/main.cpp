@@ -1,3 +1,4 @@
+#include "../GuideView.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/ProjectileMotion/main.cpp
@@ -72,7 +73,7 @@ void drawLabels(sf::RenderWindow& win, const sf::Font& font,
         t.setCharacterSize(11);
         t.setFillColor(sf::Color(120, 120, 140));
         std::ostringstream ss;
-        ss << std::fixed << std::setprecision(0) << x << "m";
+        ss << std::fixed << std::setprecision(step < 1.f ? 1 : 0) << x << "m";
         t.setString(ss.str());
         auto pos = cam.toScreen(x, 0);
         t.setPosition(pos.x - 10, pos.y + 4);
@@ -84,7 +85,7 @@ void drawLabels(sf::RenderWindow& win, const sf::Font& font,
         t.setCharacterSize(11);
         t.setFillColor(sf::Color(120, 120, 140));
         std::ostringstream ss;
-        ss << std::fixed << std::setprecision(0) << y << "m";
+        ss << std::fixed << std::setprecision(step < 1.f ? 1 : 0) << y << "m";
         t.setString(ss.str());
         auto pos = cam.toScreen(0, y);
         t.setPosition(pos.x + 4, pos.y - 8);
@@ -95,7 +96,7 @@ void drawLabels(sf::RenderWindow& win, const sf::Font& font,
 // ── Angle arrow from origin ───────────────────────────────────
 void drawAngleArrow(sf::RenderWindow& win, const Camera& cam, const sf::Font& font, float theta_deg, float v0) {
     float theta_rad = theta_deg * std::numbers::pi_v<float> / 180.0f;
-    float len = std::min(v0 * 0.8f, 70.0f); 
+    float len = std::clamp(v0 * 0.8f * cam.scale, 60.f, 155.f) / cam.scale;
     float dx = len * std::cos(theta_rad);
     float dy = len * std::sin(theta_rad);
     
@@ -136,7 +137,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     float panelHeight = launched ? 340.f : 220.f; 
     sf::RectangleShape panel({280.f, panelHeight});
     panel.setFillColor(sf::Color(15, 15, 25, 230));
-    panel.setOutlineColor(sf::Color(100, 100, 255));
+    panel.setOutlineColor(sf::Color(75, 150, 210));
     panel.setOutlineThickness(2);
     panel.setPosition(15, 15);
     win.draw(panel);
@@ -172,7 +173,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     }
 
     auto hint = [&](const std::string& s, float yy) {
-        sf::Text t(s, font, 13);
+        sf::Text t(ui::utf8(s), font, 13);
         t.setFillColor(sf::Color(150, 150, 170));
         t.setPosition(20, yy);
         win.draw(t);
@@ -180,7 +181,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     hint("SPACE: Launch/Reset", y); y += 18;
     hint("Arrows: Angle/Speed", y); y += 18;
     hint("G/SHIFT+G: Gravity  R: Reset", y); y += 18; 
-    hint("F11: Fullscreen", y); 
+    hint("F1 Guide   F11 Fullscreen", y);
 }
 
 void drawAngleArc(sf::RenderWindow& win, const Camera& cam, float theta_deg) {
@@ -225,7 +226,7 @@ void drawMathPanel(sf::RenderWindow& win, const sf::Font& font,
     float Tf = (2 * vy0) / g;
 
     auto renderLine = [&](const std::string& str, float x, float y, sf::Color col, int size = 15) {
-        sf::Text text(str, font, size);
+        sf::Text text(ui::utf8(str), font, size);
         text.setFillColor(col);
         text.setPosition(x, y);
         win.draw(text);
@@ -234,12 +235,12 @@ void drawMathPanel(sf::RenderWindow& win, const sf::Font& font,
     float panelWidth = 520.f;
     sf::RectangleShape bg({panelWidth, 380.f});
     bg.setFillColor(sf::Color(20, 20, 30, 230));
-    bg.setOutlineColor(sf::Color(255, 150, 50));
+    bg.setOutlineColor(sf::Color(65, 195, 172));
     bg.setOutlineThickness(2);
-    bg.setPosition(win.getSize().x - (panelWidth + 15), 15);
+    bg.setPosition(15.f, 15);
     win.draw(bg);
 
-    float px = win.getSize().x - (panelWidth - 15);
+    float px = 35.f;
     float py = 25;
 
     renderLine("PHYSICS ANALYTICS", px, py, sf::Color(150, 255, 150), 20); py += 40;
@@ -280,10 +281,11 @@ void drawMathPanel(sf::RenderWindow& win, const sf::Font& font,
 int main() {
     // ── Window setup ─────────────────────────────────────────
     const unsigned W = 1024, H = 640;
+    ui::Fullscreen fullscreenMode;
     sf::RenderWindow window(
         sf::VideoMode(W, H),
         "MajoranaLab — Projectile Motion",
-        sf::Style::Titlebar | sf::Style::Close
+        sf::Style::Default
     );
     window.setFramerateLimit(60);
 
@@ -302,13 +304,7 @@ int main() {
             }
         }
     }
-    // ── Camera: 1 pixel = 2 meters, origin at bottom-left ────
-    float scale = 4.0f;                // px/m — zoom
-    Camera cam{ 60.f, H - 60.f, scale };
-
-    float worldW = (W - 80) / scale;
-    float worldH = (H - 80) / scale;
-    float gridStep = 20.0f;            // meters
+    Camera cam{60.f, H - 60.f, 1.f};
 
     // ── Simulation parameters ────────────────────────────────
     float v0        = 50.0f;           // m/s
@@ -320,7 +316,6 @@ int main() {
     bool landed   = false;
     float simTime = 0.0f;
 
-    bool isFullscreen = false;
 
     majorana::Particle particle;
     std::vector<sf::Vector2f> trail;
@@ -341,19 +336,27 @@ int main() {
     };
 
     // ── Clock ────────────────────────────────────────────────
+    bool showGuide = false;
     sf::Clock clock;
 
     while (window.isOpen()) {
         // ── Events ───────────────────────────────────────────
         sf::Event ev;
         while (window.pollEvent(ev)) {
+            if (ev.type == sf::Event::KeyPressed && ev.key.code == sf::Keyboard::F1) {
+                showGuide = !showGuide;
+                clock.restart();
+                continue;
+            }
+            if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
+                continue;
             if (ev.type == sf::Event::Closed)
-                window.close();
+                return 0;
 
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
                     case sf::Keyboard::Escape:
-                        window.close(); break;
+                        return 0;
 
                     case sf::Keyboard::Space:
                         if (!launched || landed) {
@@ -403,22 +406,33 @@ int main() {
                         break;
 
                     case sf::Keyboard::F11:
-                        isFullscreen = !isFullscreen;
-                        if (isFullscreen) {
-                            window.create(sf::VideoMode::getDesktopMode(), "MajoranaLab", sf::Style::Fullscreen);
-                        } else {
-                            window.create(sf::VideoMode(1024, 640), "MajoranaLab", sf::Style::Titlebar | sf::Style::Close);
-                        }
-                        window.setFramerateLimit(60);
-                        worldW = (window.getSize().x - 80) / scale;
-                        worldH = (window.getSize().y - 80) / scale;
-                        cam.originY = window.getSize().y - 60.f;
+                        fullscreenMode.toggle(window, "MajoranaLab");
                         break;
 
                     default: break;
                 }
             }
         }
+        if (showGuide) {
+            ui::drawGuide(window, font, majorana::study::projectile);
+            continue;
+        }
+
+
+        // Fit the whole ballistic arc, including high-speed and low-gravity presets.
+        const float angle = theta_deg * std::numbers::pi_v<float> / 180.f;
+        const float range = v0 * v0 * std::sin(2 * angle) / g;
+        const float peak = v0 * v0 * std::sin(angle) * std::sin(angle) / (2 * g);
+        const float scale = std::min({(W - 110.f) / range, (H - 100.f) / peak, 100.f});
+        if (landed && scale != cam.scale) {
+            trail.clear();
+            launched = landed = false;
+            simTime = 0.f;
+        }
+        cam.scale = scale;
+        const float worldW = (W - 90.f) / cam.scale;
+        const float worldH = (H - 80.f) / cam.scale;
+        const float gridStep = std::pow(10.f, std::ceil(std::log10(70.f / cam.scale)));
 
         // ── Physics update ───────────────────────────────────
         float dt = clock.restart().asSeconds();
@@ -440,6 +454,7 @@ int main() {
 
         // ── Draw ─────────────────────────────────────────────
         window.clear(sf::Color(10, 10, 18));
+        ui::Layout layout(window, {0, 0, 1024, 640}, {310, 390}, {550, 430});
 
         drawGrid(window, cam, worldW, worldH, gridStep);
         drawLabels(window, font, cam, worldW, worldH, gridStep);
@@ -492,6 +507,7 @@ int main() {
         }
 
         // HUD
+        layout.showControls();
         drawHUD(window, font,
                 v0, theta_deg, g, simTime,
                 (float)particle.position.x,
@@ -499,6 +515,7 @@ int main() {
                 (float)particle.speed(),
                 launched, landed);
 
+        layout.showDetails();
         drawMathPanel(window, font, v0, theta_deg, g, simTime);
 
         window.display();

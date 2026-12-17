@@ -21,3 +21,6 @@ macro(majorana_add_test TARGET_NAME SOURCE_FILE)
 endmacro()
 
 majorana_add_test(test_PlaneMotion test_PlaneMotion.cpp)
+
+majorana_add_test(test_Dynamics test_Dynamics.cpp)
+majorana_add_test(test_Labs test_Labs.cpp)

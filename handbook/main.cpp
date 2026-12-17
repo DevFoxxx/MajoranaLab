@@ -1,3 +1,4 @@
+#include "StudyGuide.hpp"
 #include "TopicRegistry.hpp"
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/screen_interactive.hpp>
@@ -47,7 +48,7 @@ static Element renderFormula(const Formula& f) {
             hbox(text("  Units:      ") | color(Color::BlueLight),
                  text(f.units) | color(Color::White)),
             text("  Derivation: ") | color(Color::BlueLight),
-            text("    " + f.derivation) | color(Color::GrayLight)
+            paragraph("    " + f.derivation) | color(Color::GrayLight)
         ) | border | color(Color::Cyan),
         text("")
     );
@@ -58,6 +59,7 @@ void showTopic(const Topic& topic) {
 
     bool has_demo      = !topic.demo_binary.empty();
     bool demo_launched = false;
+    int scroll = 0;
 
     auto btn_back = Button("  <- Back  ", screen.ExitLoopClosure());
     auto btn_demo = Button(
@@ -80,6 +82,21 @@ void showTopic(const Topic& topic) {
         content.push_back(paragraph("  " + topic.summary) | color(Color::GrayLight));
         content.push_back(separator());
 
+        if (auto guide = majorana::study::find(topic.demo_binary)) {
+            content.push_back(text("  Parameters and units   /   F1 in the demo") | bold | color(Color::Cyan));
+            for (const auto& row : guide->parameters) {
+                content.push_back(hbox({
+                    text("  " + std::string(row.symbol)) | size(WIDTH, EQUAL, 14) | color(Color::Yellow),
+                    text(std::string(row.meaning)) | flex,
+                    text(std::string(row.unit) + "  ") | color(Color::Cyan)
+                }));
+            }
+            content.push_back(separator());
+            content.push_back(paragraph(std::string(guide->explanation)));
+            content.push_back(text("  Try it") | bold | color(Color::Yellow));
+            content.push_back(paragraph(std::string(guide->experiment)));
+            content.push_back(separator());
+        }
         for (const auto& f : topic.formulas)
             content.push_back(renderFormula(f));
 
@@ -105,15 +122,17 @@ void showTopic(const Topic& topic) {
             else
                 bar.push_back(text("   [D] shortcut") | color(Color::GrayDark));
         }
-        content.push_back(hbox(std::move(bar)));
+        bar.push_back(text("   Up/Down to scroll"));
 
-        return vbox(std::move(content))
+        return vbox({vbox(std::move(content)) | focusPositionRelative(0, scroll / 10.f) | yframe | flex, hbox(std::move(bar))})
             | border | color(Color::Cyan)
             | bgcolor(Color::Black)
             | color(Color::White);
     });
 
     auto catch_ev = CatchEvent(renderer, [&](Event ev) {
+        if (ev == Event::ArrowDown) { scroll = std::min(10, scroll + 1); return true; }
+        if (ev == Event::ArrowUp) { scroll = std::max(0, scroll - 1); return true; }
         if (ev == Event::Escape || ev == Event::Character('q')) {
             screen.ExitLoopClosure()(); return true;
         }
@@ -170,7 +189,7 @@ void runMainMenu(const TopicRegistry& reg) {
                 } else {
                     auto line = text(e.label);
                     if ((int)i == selected)
-                        line = line | color(Color::Cyan) | inverted;
+                        line = line | color(Color::Cyan) | inverted | focus;
                     else
                         line = line | color(Color::White);
                     lines.push_back(line);

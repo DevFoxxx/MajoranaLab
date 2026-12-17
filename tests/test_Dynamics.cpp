@@ -32,10 +32,10 @@ const double EPS_PHY = 1e-6;  // physical tolerance
 // ─────────────────────────────────────────────────────────────
 TEST(Force, NetForceZeroForBalanced) {
     std::vector<Force> fs = {
-        Force({ 10.0,  0.0 }),
-        Force({-10.0,  0.0 }),
-        Force({  0.0,  5.0 }),
-        Force({  0.0, -5.0 }),
+        Force(Vec2{ 10.0,  0.0 }),
+        Force(Vec2{-10.0,  0.0 }),
+        Force(Vec2{  0.0,  5.0 }),
+        Force(Vec2{  0.0, -5.0 }),
     };
     Vec2 net = netForce(fs);
     EXPECT_NEAR(net.x, 0.0, EPS);
@@ -44,8 +44,8 @@ TEST(Force, NetForceZeroForBalanced) {
 
 TEST(Force, NetForceSum) {
     std::vector<Force> fs = {
-        Force({ 3.0, 4.0 }),
-        Force({ 1.0, 2.0 }),
+        Force(Vec2{ 3.0, 4.0 }),
+        Force(Vec2{ 1.0, 2.0 }),
     };
     Vec2 net = netForce(fs);
     EXPECT_NEAR(net.x, 4.0, EPS);
@@ -53,7 +53,7 @@ TEST(Force, NetForceSum) {
 }
 
 TEST(Force, ParallelComponent) {
-    Force f({ 3.0, 4.0 });
+    Force f(Vec2{ 3.0, 4.0 });
     Vec2 dir = Vec2(1.0, 0.0);  // along x
     Vec2 comp = parallelComponent(f, dir);
     EXPECT_NEAR(comp.x, 3.0, EPS);
@@ -61,7 +61,7 @@ TEST(Force, ParallelComponent) {
 }
 
 TEST(Force, PerpendicularComponent) {
-    Force f({ 3.0, 4.0 });
+    Force f(Vec2{ 3.0, 4.0 });
     Vec2 dir = Vec2(1.0, 0.0);
     Vec2 comp = perpendicularComponent(f, dir);
     EXPECT_NEAR(comp.x, 0.0, EPS);
@@ -81,8 +81,8 @@ TEST(Newton, SecondLaw_Acceleration) {
 
 TEST(Newton, SecondLaw_FromForceList) {
     std::vector<Force> fs = {
-        Force({ 10.0, 0.0 }),
-        Force({  5.0, 0.0 }),
+        Force(Vec2{ 10.0, 0.0 }),
+        Force(Vec2{  5.0, 0.0 }),
     };
     Vec2 a = newton::acceleration(fs, 3.0);
     EXPECT_NEAR(a.x, 5.0, EPS);
@@ -122,14 +122,14 @@ TEST(Newton, ImpulseMomentumTheorem) {
 
 TEST(Newton, FirstLaw_InertialCondition) {
     std::vector<Force> balanced = {
-        Force({ 5.0, 0.0 }),
-        Force({-5.0, 0.0 }),
+        Force(Vec2{ 5.0, 0.0 }),
+        Force(Vec2{-5.0, 0.0 }),
     };
     EXPECT_TRUE(newton::isInertial(balanced));
 
     std::vector<Force> unbalanced = {
-        Force({ 5.0, 0.0 }),
-        Force({-3.0, 0.0 }),
+        Force(Vec2{ 5.0, 0.0 }),
+        Force(Vec2{-3.0, 0.0 }),
     };
     EXPECT_FALSE(newton::isInertial(unbalanced));
 }
@@ -356,7 +356,7 @@ TEST(RigidBody2D, NewtonSecondLawIntegration) {
     // Apply F=10N horizontal to 2kg body, step 0.1s
     // Expected: a=5, Δv=0.5, Δx~0.05 (Euler: x += v_old·dt)
     RigidBody2D b(2.0);
-    b.addForce(Force({10.0, 0.0}, ForceType::Applied, "F"));
+    b.addForce(Force(Vec2{10.0, 0.0}, ForceType::Applied, "F"));
     b.stepEuler(0.1);
     EXPECT_NEAR(b.velocity.x, 0.5, EPS);
 }
@@ -376,7 +376,7 @@ TEST(RigidBody2D, Work_Perpendicular_IsZero) {
 TEST(RigidBody2D, WorkEnergyTheorem) {
     // W_net = ΔEk
     RigidBody2D b(2.0);
-    b.addForce(Force({4.0, 0.0}));
+    b.addForce(Force(Vec2{4.0, 0.0}));
     double ek0 = b.kineticEnergy();
     double dt  = 1.0;
     b.stepSymplectic(dt);
@@ -388,7 +388,7 @@ TEST(RigidBody2D, WorkEnergyTheorem) {
 TEST(RigidBody2D, FreeFall_SymplecticEuler) {
     // Body under gravity only, 2s → compare with y = ½·g·t²
     RigidBody2D b(1.0);
-    b.addForce(Force({0.0, -9.81}, ForceType::Weight, "W"));
+    b.addForce(Force(Vec2{0.0, -9.81}, ForceType::Weight, "W"));
     double dt = 1e-4;
     int steps = static_cast<int>(2.0 / dt);
     for (int i = 0; i < steps; ++i)

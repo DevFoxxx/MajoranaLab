@@ -1,3 +1,4 @@
+#include "../GuideView.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/UniformCircularMotion/main.cpp
@@ -117,7 +118,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     sf::RectangleShape panel({260.f, 310.f});
     panel.setFillColor(sf::Color(15, 15, 25, 220));
-    panel.setOutlineColor(sf::Color(100, 100, 255));
+    panel.setOutlineColor(sf::Color(75, 150, 210));
     panel.setOutlineThickness(2);
     panel.setPosition(15, 15);
     win.draw(panel);
@@ -167,14 +168,14 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     sep.setPosition(25, y); win.draw(sep); y += 10;
 
     auto hint = [&](const std::string& s, float yy) {
-        sf::Text t(s, font, 11);
+        sf::Text t(ui::utf8(s), font, 11);
         t.setFillColor(sf::Color(100,100,120));
         t.setPosition(25, yy);
         win.draw(t);
     };
     hint("Up/Down: radius   Left/Right: omega", y); y += 14;
     hint("Space: pause   R: reset", y); y += 14; 
-    hint("F11: Fullscreen", y); y += 14;
+    hint("F1 Guide   F11 Fullscreen", y); y += 14;
     hint("Esc: quit", y);
 
     if (paused) {
@@ -190,19 +191,19 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    float R, float omega, float speed, float an,
                    float T, float f, float theta) {
     float pw = 520.f, ph = 420.f;
-    float px = win.getSize().x - pw - 15;
+    float px = 15.f;
     float py = 15;
 
     sf::RectangleShape bg({pw, ph});
     bg.setFillColor(sf::Color(20, 20, 30, 230));
-    bg.setOutlineColor(sf::Color(255, 150, 50));
+    bg.setOutlineColor(sf::Color(65, 195, 172));
     bg.setOutlineThickness(2);
     bg.setPosition(px, py);
     win.draw(bg);
 
     auto rline = [&](const std::string& s, float x, float y,
                      sf::Color col, int sz = 14) {
-        sf::Text t(s, font, sz);
+        sf::Text t(ui::utf8(s), font, sz);
         t.setFillColor(col);
         t.setPosition(x, y);
         win.draw(t);
@@ -253,14 +254,14 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 // ═════════════════════════════════════════════════════════════
 int main() {
     const unsigned W = 1200, H = 700;
+    ui::Fullscreen fullscreenMode;
     sf::RenderWindow window(
         sf::VideoMode(W, H),
         "MajoranaLab — Uniform Circular Motion",
-        sf::Style::Titlebar | sf::Style::Close
+        sf::Style::Default
     );
     window.setFramerateLimit(60);
 
-    bool isFullscreen = false;
 
     sf::Font font;
     if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
@@ -278,9 +279,9 @@ int main() {
     }
 
     Camera cam; 
-    cam.cx = window.getSize().x / 2.0f;
-    cam.cy = window.getSize().y / 2.0f;
-    cam.scale = 6.0f;
+    cam.cx = W / 2.0f;
+    cam.cy = H / 2.0f;
+    cam.scale = 3.6f;
 
     // Parameters
     float R     = 40.0f;   // meters
@@ -293,16 +294,24 @@ int main() {
     std::deque<sf::Vector2f> trail;
     const size_t TRAIL_MAX = 300;
 
+    bool showGuide = false;
     sf::Clock clock;
 
     while (window.isOpen()) {
         sf::Event ev;
         while (window.pollEvent(ev)) {
-            if (ev.type == sf::Event::Closed) window.close();
+            if (ev.type == sf::Event::KeyPressed && ev.key.code == sf::Keyboard::F1) {
+                showGuide = !showGuide;
+                clock.restart();
+                continue;
+            }
+            if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
+                continue;
+            if (ev.type == sf::Event::Closed) return 0;
 
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
-                    case sf::Keyboard::Escape: window.close(); break;
+                    case sf::Keyboard::Escape: return 0;
                     case sf::Keyboard::Space:  paused = !paused; break;
 
                     case sf::Keyboard::Up:
@@ -324,25 +333,18 @@ int main() {
                         theta = 0.0f; trail.clear(); break;
 
                     case sf::Keyboard::F11:
-                        isFullscreen = !isFullscreen;
-                        if (isFullscreen) {
-                            window.create(sf::VideoMode::getDesktopMode(), "MajoranaLab — MCU", sf::Style::Fullscreen);
-                        } else {
-                            window.create(sf::VideoMode(1200, 700), "MajoranaLab — MCU", sf::Style::Titlebar | sf::Style::Close);
-                        }
-                        
-                        window.setFramerateLimit(60);
-                        
-                        cam.cx = window.getSize().x / 2.0f;
-                        cam.cy = window.getSize().y / 2.0f;
-                        
-                        trail.clear(); 
+                        fullscreenMode.toggle(window, "MajoranaLab — MCU");
                         break;
 
                     default: break;
                 }
             }
         }
+        if (showGuide) {
+            ui::drawGuide(window, font, majorana::study::circular);
+            continue;
+        }
+
 
         float dt = clock.restart().asSeconds();
         dt = std::min(dt, 0.05f);
@@ -376,8 +378,9 @@ int main() {
 
         // ── Draw ─────────────────────────────────────────────
         window.clear(sf::Color(10, 10, 18));
+        ui::Layout layout(window, {250, 0, 700, 700}, {290, 400}, {550, 450});
 
-        drawGrid(window, cam, window.getSize().x, window.getSize().y, 10.0f);
+        drawGrid(window, cam, W, H, 10.0f);
         drawCircle(window, cam, R);
 
         // Trail
@@ -423,7 +426,9 @@ int main() {
         ball.setPosition(cam.toScreen(px, py));
         window.draw(ball);
 
+        layout.showControls();
         drawHUD(window, font, R, omega, theta, speed, an, T, f, paused);
+        layout.showDetails();
         drawAnalytics(window, font, R, omega, speed, an, T, f, theta);
 
         window.display();
