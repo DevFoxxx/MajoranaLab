@@ -1,3 +1,4 @@
+#include "electromagnetism/YeeWave.hpp"
 #include "electromagnetism/Fields.hpp"
 #include "optics/Light.hpp"
 #include <gtest/gtest.h>
@@ -90,4 +91,39 @@ TEST(Optics, InvalidInputs) {
     EXPECT_THROW(optics::refraction(0, 1, 0), std::domain_error);
     EXPECT_THROW(optics::refraction(1, 1, 2), std::domain_error);
     EXPECT_THROW(optics::doubleSlit(0, 1, 0), std::domain_error);
+}
+
+TEST(Maxwell, YeeWaveConvergesInBothDirections) {
+    for (int sign : {-1, 1}) {
+        em::PlaneWave reference(1, 3e8, sign);
+        auto error = [&](int cells, double courant) {
+            em::YeeWave grid(reference, cells, courant);
+            for (int i = 0; i < cells; ++i)
+                grid.step();
+            double square = 0;
+            for (int j = 0; j < cells; ++j) {
+                double expected = reference.electric(j * grid.spacing(), cells * grid.stepTime());
+                square += std::pow(grid.electric()[j] - expected, 2);
+            }
+            return std::sqrt(square / cells);
+        };
+        EXPECT_NEAR(error(32, .5) / error(64, .5), 4, .05);
+        EXPECT_LT(error(50, 1), 1e-12);
+        EXPECT_THROW(em::YeeWave(reference, 2), std::domain_error);
+        EXPECT_THROW(em::YeeWave(reference, 20, 1.01), std::domain_error);
+    }
+}
+TEST(Optics, FresnelLimitsAndBrewsterAngle) {
+    using namespace optics;
+    EXPECT_NEAR(fresnel(1, 1.5, 0).unpolarized(), .04, 1e-14);
+    EXPECT_NEAR(fresnel(1, 1.5, std::atan(1.5)).p, 0, 1e-25);
+    EXPECT_EQ(fresnel(1.5, 1, std::numbers::pi / 4).unpolarized(), 1);
+    EXPECT_EQ(fresnel(1, 1, halfPi).unpolarized(), 0);
+}
+TEST(Optics, DiffractionEnvelopeRemovesFringeOrder) {
+    using namespace optics;
+    double a = std::asin(.05);
+    EXPECT_NEAR(doubleSlit(500e-9, 20e-6, a), 1, 1e-14);
+    EXPECT_NEAR(doubleSlit(500e-9, 20e-6, a, 10e-6), 0, 1e-25);
+    EXPECT_THROW(doubleSlit(1, 1, 0, 2), std::domain_error);
 }
