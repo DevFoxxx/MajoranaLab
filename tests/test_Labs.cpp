@@ -107,6 +107,30 @@ TEST(Handbook, LabTopics) {
     }
 }
 
+TEST(Handbook, FamousExperimentsHaveDedicatedPages) {
+    handbook::TopicRegistry book;
+    const auto results = book.search("EXTRA");
+    EXPECT_EQ(results, book.search("famous experiments"));
+    std::set<std::string> ids;
+    for (const auto& ch : book.chapters()) {
+        if (!ch.extra)
+            continue;
+        for (const auto& t : ch.topics) {
+            EXPECT_NE(std::find(results.begin(), results.end(), &t), results.end());
+            EXPECT_EQ(t.demo_binary, "demos/Labs/" + t.id + "_demo");
+            auto guide = study::forTopic(t.demo_binary, t.id);
+            ASSERT_NE(guide, nullptr);
+            EXPECT_EQ(guide->binary, t.id + "_demo");
+            ids.insert(t.id);
+        }
+    }
+    EXPECT_EQ(ids, (std::set<std::string>{"young", "foucault", "rutherford", "stern_gerlach"}));
+    EXPECT_EQ(ids.size(), results.size());
+    ASSERT_NE(book.find("young"), nullptr);
+    ASSERT_NE(book.find("interference"), nullptr);
+    EXPECT_NE(book.find("young")->demo_binary, book.find("interference")->demo_binary);
+}
+
 TEST(Handbook, EveryDemoHasAStudyGuide) {
     handbook::TopicRegistry registry;
     std::set<std::string_view> binaries;
