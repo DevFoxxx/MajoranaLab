@@ -30,8 +30,9 @@ TEST(Gravity, KeplerEllipseReturnsAfterPeriod) {
     auto initial = pair;
     for (int i = 1; i <= 20000; i++) {
         step(pair, period(1, 1) / 20000, 1);
-        if (i == 10000)
+        if (i == 10000) {
             EXPECT_NEAR(pair[0].position.distanceTo(pair[1].position), 1.5, 1e-5);
+        }
     }
     EXPECT_LT(pair[0].position.distanceTo(initial[0].position), 1e-5);
 }
@@ -111,7 +112,8 @@ TEST(Handbook, EveryDemoHasAStudyGuide) {
     std::set<std::string_view> binaries;
     for (const auto& chapter : registry.chapters()) {
         for (const auto& topic : chapter.topics) {
-            if (topic.demo_binary.empty()) continue;
+            if (topic.demo_binary.empty())
+                continue;
             auto guide = study::find(topic.demo_binary);
             ASSERT_NE(guide, nullptr) << topic.id;
             binaries.insert(guide->binary);
@@ -126,4 +128,64 @@ TEST(Handbook, EveryDemoHasAStudyGuide) {
         }
     }
     EXPECT_EQ(binaries.size(), std::size(study::all));
+}
+
+TEST(Gravity, EllipseAtApsidesAndCircularLimit) {
+    using namespace gravity;
+    double periodSeconds = period(1, 2);
+    EXPECT_NEAR(keplerPosition(1, 2, .75, 0).x, .5, 1e-12);
+    EXPECT_NEAR(keplerPosition(1, 2, .75, periodSeconds / 2).x, -3.5, 1e-12);
+    EXPECT_NEAR(keplerPosition(1, 2, 0, -periodSeconds / 4).y, -2, 1e-12);
+    EXPECT_THROW(keplerPosition(1, 2, 1, 0), std::domain_error);
+}
+TEST(Gravity, VerletConvergenceAndAngularMomentum) {
+    using namespace gravity;
+    auto error = [](int n) {
+        const double h = period(1, 1) / n;
+        std::vector<Body> pair = {{.5, {-.25, 0}, {0, -std::sqrt(3.) / 2}},
+                                  {.5, {.25, 0}, {0, std::sqrt(3.) / 2}}};
+        const double L = angularMomentum(pair);
+        for (int i = 0; i < n; ++i)
+            step(pair, h, 1);
+        EXPECT_NEAR(angularMomentum(pair), L, 1e-13);
+        return (pair[1].position - pair[0].position).distanceTo(keplerPosition(1, 1, .5, n * h));
+    };
+    EXPECT_NEAR(error(512) / error(1024), 4, .05);
+}
+TEST(Thermal, FreeExpansionAndReversiblePathShareEndStates) {
+    using namespace thermal;
+    IdealGas gas(1, 1.5 * R);
+    State a{300, .025};
+    auto isolated = gas.freeExpansion(a, 2);
+    auto reversible = gas.process(a, Process::Isothermal, 2);
+    EXPECT_EQ(isolated.work, 0);
+    EXPECT_EQ(isolated.heat, 0);
+    EXPECT_DOUBLE_EQ(isolated.entropy, R * std::log(2.));
+    EXPECT_DOUBLE_EQ(isolated.entropy, reversible.entropy);
+    EXPECT_GT(reversible.work, 0);
+    EXPECT_THROW(gas.freeExpansion(a, .5), std::domain_error);
+}
+TEST(Thermal, WorkQuadratureConvergesForCompressionAndExpansion) {
+    using namespace thermal;
+    IdealGas gas(2, 2.5 * R);
+    State a{350, .02};
+    for (auto path : {Process::Isothermal, Process::Adiabatic}) {
+        for (double ratio : {.5, 2.}) {
+            double exact = gas.process(a, path, ratio).work;
+            auto error = [&](int n) { return gas.trapezoidalWork(a, path, ratio, n) - exact; };
+            EXPECT_NEAR(error(32) / error(64), 4, .01);
+        }
+    }
+    EXPECT_THROW(gas.trapezoidalWork(a, Process::Isobaric, 2, 0), std::domain_error);
+}
+TEST(Flow, NoSlipFluxAndRadiusScaling) {
+    using namespace fluids;
+    const double q = poiseuille(50, .002, 1, .001);
+    EXPECT_EQ(pipeVelocity(50, .002, 1, .001, .002), 0);
+    EXPECT_NEAR(pipeVelocity(50, .002, 1, .001, 0), 2 * speed(q, {.002, 0}), 1e-14);
+    EXPECT_DOUBLE_EQ(poiseuille(50, .004, 1, .001), 16 * q);
+    auto error = [&](int n) { return integratedFlow(50, .002, 1, .001, n) / q - 1; };
+    EXPECT_NEAR(error(16) / error(32), 4, 1e-9);
+    EXPECT_THROW(pipeVelocity(50, .002, 1, .001, .003), std::domain_error);
+    EXPECT_THROW(integratedFlow(50, .002, 1, .001, 0), std::domain_error);
 }
