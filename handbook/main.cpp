@@ -6,25 +6,27 @@
 #include <iostream>
 #include <string>
 #include <vector>
-#include <filesystem>
-#include <unistd.h>
+#include <cstdlib>
+#ifdef MAJORANA_GRAPHICS
+#include "Reader.hpp"
+#endif
 
 using namespace ftxui;
 using namespace majorana::handbook;
 
-static std::string buildRoot() {
-    char buf[4096] = {};
-    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
-    if (len <= 0) return ".";
-    std::filesystem::path exe(buf);
-    return exe.parent_path().parent_path().string();
+static bool graphicsAvailable() {
+#ifdef MAJORANA_GRAPHICS
+    const auto* display = std::getenv("DISPLAY");
+    return display && *display;
+#else
+    return false;
+#endif
 }
 
-static void launchDemo(const std::string& demo_binary) {
-    if (demo_binary.empty()) return;
-    std::string path = buildRoot() + "/" + demo_binary;
-    if (!std::filesystem::exists(path)) path = demo_binary;
-    std::system((path + " &").c_str());
+static void launchDemo(const TopicRegistry& registry, const Topic& topic) {
+#ifdef MAJORANA_GRAPHICS
+    if (graphicsAvailable()) openReader(registry, &topic, true);
+#endif
 }
 
 static Element renderHeader() {
@@ -44,9 +46,9 @@ static Element renderFormula(const Formula& f) {
              text(f.name) | bold | color(Color::White)),
         vbox(
             hbox(text("  Formula:    ") | color(Color::BlueLight),
-                 text(f.expression) | color(Color::Cyan) | bold),
+                 paragraph(f.expression) | flex | color(Color::Cyan) | bold),
             hbox(text("  Units:      ") | color(Color::BlueLight),
-                 text(f.units) | color(Color::White)),
+                 paragraph(f.units) | flex | color(Color::White)),
             text("  Derivation: ") | color(Color::BlueLight),
             paragraph("    " + f.derivation) | color(Color::GrayLight)
         ) | border | color(Color::Cyan),
@@ -54,17 +56,17 @@ static Element renderFormula(const Formula& f) {
     );
 }
 
-void showTopic(const Topic& topic) {
+void showTopic(const TopicRegistry& reg, const Topic& topic) {
     auto screen = ScreenInteractive::Fullscreen();
 
-    bool has_demo      = !topic.demo_binary.empty();
+    bool has_demo      = graphicsAvailable() && !topic.demo_binary.empty();
     bool demo_launched = false;
     int scroll = 0;
 
     auto btn_back = Button("  <- Back  ", screen.ExitLoopClosure());
     auto btn_demo = Button(
         "  > Launch Demo  ",
-        [&] { launchDemo(topic.demo_binary); demo_launched = true; }
+        [&] { launchDemo(reg, topic); demo_launched = true; }
     );
 
     Component buttons = has_demo
@@ -82,7 +84,7 @@ void showTopic(const Topic& topic) {
         content.push_back(paragraph("  " + topic.summary) | color(Color::GrayLight));
         content.push_back(separator());
 
-        if (auto guide = majorana::study::find(topic.demo_binary)) {
+        if (auto guide = majorana::study::forTopic(topic.demo_binary,topic.id)) {
             content.push_back(text("  Parameters and units   /   F1 in the demo") | bold | color(Color::Cyan));
             for (const auto& row : guide->parameters) {
                 content.push_back(hbox({
@@ -100,13 +102,17 @@ void showTopic(const Topic& topic) {
         for (const auto& f : topic.formulas)
             content.push_back(renderFormula(f));
 
+        content.push_back(text("  Worked example") | bold | color(Color::Cyan));
+        content.push_back(paragraph(topic.example));
+        content.push_back(text("  Further reading") | bold | color(Color::Cyan));
+        content.push_back(paragraph(topic.reference));
         if (!topic.related.empty()) {
             std::string rel = "  -> See also: ";
             for (size_t i = 0; i < topic.related.size(); ++i) {
-                rel += topic.related[i];
+                if (auto* next = reg.find(topic.related[i])) rel += next->title;
                 if (i + 1 < topic.related.size()) rel += ", ";
             }
-            content.push_back(text(rel) | color(Color::GrayDark));
+            content.push_back(paragraph(rel) | color(Color::GrayDark));
             content.push_back(text(""));
         }
 
@@ -118,26 +124,26 @@ void showTopic(const Topic& topic) {
             bar.push_back(text("   "));
             bar.push_back(btn_demo->Render() | color(Color::Green));
             if (demo_launched)
-                bar.push_back(text("   demo launched") | color(Color::GreenLight));
+                bar.push_back(text("   Lab closed") | color(Color::GreenLight));
             else
                 bar.push_back(text("   [D] shortcut") | color(Color::GrayDark));
         }
         bar.push_back(text("   Up/Down to scroll"));
 
-        return vbox({vbox(std::move(content)) | focusPositionRelative(0, scroll / 10.f) | yframe | flex, hbox(std::move(bar))})
+        return vbox({vbox(std::move(content)) | focusPositionRelative(0, scroll / 100.f) | yframe | flex, hbox(std::move(bar))})
             | border | color(Color::Cyan)
             | bgcolor(Color::Black)
             | color(Color::White);
     });
 
     auto catch_ev = CatchEvent(renderer, [&](Event ev) {
-        if (ev == Event::ArrowDown) { scroll = std::min(10, scroll + 1); return true; }
-        if (ev == Event::ArrowUp) { scroll = std::max(0, scroll - 1); return true; }
+        if (ev == Event::ArrowDown) { scroll = std::min(100, scroll + 4); return true; }
+        if (ev == Event::ArrowUp) { scroll = std::max(0, scroll - 4); return true; }
         if (ev == Event::Escape || ev == Event::Character('q')) {
             screen.ExitLoopClosure()(); return true;
         }
-        if (has_demo && ev == Event::Character('d')) {
-            launchDemo(topic.demo_binary); demo_launched = true; return true;
+        if (has_demo && (ev == Event::Character('d') || ev == Event::Character('D'))) {
+            launchDemo(reg, topic); demo_launched = true; return true;
         }
         return false;
     });
@@ -161,7 +167,7 @@ void runMainMenu(const TopicRegistry& reg) {
             entries.emplace_back(MenuEntry{MenuEntry::Header, ch.title, nullptr});
             for (const auto& t : ch.topics) {
                 std::string lbl = "  " + t.title;
-                if (!t.demo_binary.empty()) lbl += "  [demo]";
+                if (graphicsAvailable() && !t.demo_binary.empty()) lbl += "  [demo]";
                 entries.emplace_back(MenuEntry{MenuEntry::Topic, lbl, &t});
             }
         }
@@ -197,12 +203,12 @@ void runMainMenu(const TopicRegistry& reg) {
             }
             return vbox({
                 renderHeader(),
-                text("  arrows: navigate  |  Enter: open  |  D: launch demo  |  q: quit")
+                text(graphicsAvailable() ? "  Arrows  Navigate    Enter  Read    D  Experiment    Q  Quit" : "  Arrows  Navigate    Enter  Read    Q  Quit")
                     | color(Color::GrayDark),
                 separator(),
                 vbox(lines) | yframe | vscroll_indicator | size(HEIGHT, LESS_THAN, 40),
                 separator(),
-                text("  [demo] = interactive simulation available") | color(Color::GrayDark)
+                text(graphicsAvailable() ? "  [demo] = interactive simulation available" : "  Terminal edition") | color(Color::GrayDark)
             }) | border | bgcolor(Color::Black);
         });
 
@@ -231,7 +237,7 @@ void runMainMenu(const TopicRegistry& reg) {
             if (ev == Event::Character('d') || ev == Event::Character('D')) {
                 const auto& e = entries[selected];
                 if (e.type == MenuEntry::Topic && e.topic && !e.topic->demo_binary.empty())
-                    launchDemo(e.topic->demo_binary);
+                    launchDemo(reg, *e.topic);
                 return true;
             }
             if (ev == Event::Character('q') || ev == Event::Character('Q')
@@ -248,19 +254,38 @@ void runMainMenu(const TopicRegistry& reg) {
         if (quit) {
             keep_running = false;
         } else if (topic_to_open) {
-            showTopic(*topic_to_open);
+            showTopic(reg, *topic_to_open);
         }
     }
 }
 
 int main(int argc, char* argv[]) {
     TopicRegistry reg;
-    if (argc >= 3 && std::string(argv[1]) == "show") {
-        const Topic* t = reg.find(argv[2]);
-        if (t) showTopic(*t);
-        else std::cerr << "Topic not found: " << argv[2] << "\n";
-        return 0;
+    int i = 1;
+    const bool terminal = i < argc && std::string_view(argv[i]) == "--terminal";
+    if (terminal) ++i;
+    const Topic* initial = nullptr;
+    if (i < argc) {
+        const std::string_view cmd = argv[i++];
+        if ((cmd == "list" && i == argc) || (cmd == "search" && i + 1 == argc)) {
+            for (auto* t : reg.search(cmd == "list" ? "" : argv[i]))
+                std::cout << t->id << "\t" << t->title << "\n";
+            return 0;
+        }
+        if (cmd != "show" || i + 1 != argc) {
+            std::cerr << "Usage: majorana-handbook [--terminal] [show ID | list | search QUERY]\n";
+            return cmd == "--help" ? 0 : 2;
+        }
+        initial = reg.find(argv[i]);
+        if (!initial) {
+            std::cerr << "Topic not found: " << argv[i] << "\n";
+            return 2;
+        }
     }
-    runMainMenu(reg);
+#ifdef MAJORANA_GRAPHICS
+    if (!terminal && graphicsAvailable()) return openReader(reg, initial);
+#endif
+    if (initial) showTopic(reg, *initial);
+    else runMainMenu(reg);
     return 0;
 }

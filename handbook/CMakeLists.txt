@@ -22,3 +22,10 @@ target_link_libraries(majorana-handbook PRIVATE
 )
 
 target_compile_features(majorana-handbook PRIVATE cxx_std_20)
+
+
+if(MAJORANA_BUILD_DEMOS)
+    target_sources(majorana-handbook PRIVATE Reader.cpp)
+    target_compile_definitions(majorana-handbook PRIVATE MAJORANA_GRAPHICS)
+    target_link_libraries(majorana-handbook PRIVATE majorana_pages)
+endif()
