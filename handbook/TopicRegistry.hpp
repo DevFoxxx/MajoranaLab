@@ -10,6 +10,7 @@
 #include "chapters/dynamics.hpp"
 #include "chapters/labs.hpp"
 #include "chapters/light.hpp"
+#include "chapters/modern.hpp"
 #include <vector>
 #include <string>
 #include <algorithm>
@@ -18,21 +19,19 @@
 namespace majorana::handbook {
 
 class TopicRegistry {
-public:
+  public:
     TopicRegistry() {
-        chapters_.push_back(Chapter{
-            "Chapter I — Kinematics: The Geometry of Motion",
-            kinematicsTopics()
-        });
-        chapters_.push_back(Chapter{
-            "Chapter II — Dynamics: Forces and Newton's Laws",
-            dynamicsTopics()
-        });
+        chapters_.push_back(
+            Chapter{"Chapter I — Kinematics: The Geometry of Motion", kinematicsTopics()});
+        chapters_.push_back(
+            Chapter{"Chapter II — Dynamics: Forces and Newton's Laws", dynamicsTopics()});
         chapters_.push_back(gravityChapter());
         chapters_.push_back(thermalChapter());
         chapters_.push_back(fluidChapter());
         chapters_.push_back(electromagnetismChapter());
         chapters_.push_back(lightChapter());
+        chapters_.push_back(modernChapter());
+        chapters_.push_back(quantumChapter());
     }
 
     const std::vector<Chapter>& chapters() const { return chapters_; }
@@ -40,22 +39,23 @@ public:
     const Topic* find(const std::string& id) const {
         for (const auto& ch : chapters_)
             for (const auto& t : ch.topics)
-                if (t.id == id) return &t;
+                if (t.id == id)
+                    return &t;
         return nullptr;
     }
 
     std::vector<const Topic*> search(const std::string& query) const {
-        std::string q = query;
-        std::transform(q.begin(), q.end(), q.begin(), ::tolower);
+        auto lower = [](std::string value) {
+            for (char& ch : value)
+                ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            return value;
+        };
+        auto q = lower(query);
         std::vector<const Topic*> results;
         for (const auto& ch : chapters_) {
             for (const auto& t : ch.topics) {
-                auto lower = [](std::string s) {
-                    std::transform(s.begin(), s.end(), s.begin(), ::tolower);
-                    return s;
-                };
-                if (lower(t.id).find(q)      != std::string::npos ||
-                    lower(t.title).find(q)   != std::string::npos ||
+                if (lower(t.id).find(q) != std::string::npos ||
+                    lower(t.title).find(q) != std::string::npos ||
                     lower(t.summary).find(q) != std::string::npos)
                     results.push_back(&t);
             }
@@ -63,7 +63,7 @@ public:
         return results;
     }
 
-private:
+  private:
     std::vector<Chapter> chapters_;
 };
 

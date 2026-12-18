@@ -189,3 +189,36 @@ TEST(Flow, NoSlipFluxAndRadiusScaling) {
     EXPECT_THROW(pipeVelocity(50, .002, 1, .001, .003), std::domain_error);
     EXPECT_THROW(integratedFlow(50, .002, 1, .001, 0), std::domain_error);
 }
+
+TEST(Handbook, AllLessonsAreReachableAndCrossReferenced) {
+    handbook::TopicRegistry book;
+    std::set<std::string> ids;
+    for (const auto& chapter : book.chapters()) {
+        ASSERT_FALSE(chapter.topics.empty());
+        for (const auto& t : chapter.topics) {
+            SCOPED_TRACE(t.id);
+            EXPECT_TRUE(ids.insert(t.id).second);
+            EXPECT_EQ(book.find(t.id), &t);
+            EXPECT_FALSE(t.example.empty());
+            EXPECT_FALSE(t.reference.empty());
+            EXPECT_FALSE(t.summary.empty());
+            EXPECT_FALSE(t.formulas.empty());
+            EXPECT_NE(study::find(t.demo_binary), nullptr);
+            EXPECT_FALSE(t.related.empty());
+            for (auto& related : t.related) {
+                EXPECT_NE(t.id, related);
+                EXPECT_NE(book.find(related), nullptr) << related;
+            }
+            for (const auto& formula : t.formulas) {
+                EXPECT_FALSE(formula.name.empty());
+                EXPECT_FALSE(formula.expression.empty());
+                EXPECT_FALSE(formula.units.empty());
+                EXPECT_FALSE(formula.derivation.empty());
+            }
+        }
+    }
+    EXPECT_EQ(book.search("").size(), ids.size());
+    ASSERT_EQ(book.search("SCHRODINGER").size(), 1u);
+    EXPECT_EQ(book.search("SCHRODINGER").front()->id, "schrodinger");
+    EXPECT_TRUE(book.search("nonexistent topic").empty());
+}

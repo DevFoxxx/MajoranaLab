@@ -2,543 +2,385 @@
 // =============================================================
 //  MajoranaLab :: handbook/chapters/dynamics.hpp
 //
-//  Chapter — Dynamics: Forces and Newton's Laws
-//
-//  Topics:
-//    1. Newton's First Law  (Inertia)
-//    2. Newton's Second Law (F = m·a)
-//    3. Newton's Third Law  (Action–Reaction)
-//    4. Linear Momentum & Impulse
-//    5. Weight & Normal Force
-//    6. Static & Kinetic Friction
-//    7. Inclined Plane
-//    8. Hooke's Law & Springs
-//    9. Work & Kinetic Energy
-//   10. Simple Harmonic Motion (intro)
+//  Chapter II — Dynamics: Forces and Newton's Laws
 // =============================================================
 
 #include "../Topic.hpp"
+#include <vector>
 
 namespace majorana::handbook {
 
 inline std::vector<Topic> dynamicsTopics() {
-
     std::vector<Topic> topics;
+    constexpr auto track = "demos/WorkEnergy/work_energy_demo";
+    constexpr auto cradle = "demos/NewtonsCradle/newtons_cradle_demo";
+    constexpr auto ramp = "demos/InclinedPlane/inclined_plane_demo";
+    constexpr auto oscillator = "demos/SpringOscillator/spring_oscillator_demo";
 
-    // =========================================================
-    //  1. NEWTON'S FIRST LAW — Inertia
-    // =========================================================
+    // ── Inertial frames, forces and systems ───────────────────
     topics.push_back({
         "newton_first",
         "Newton's First Law — Inertia",
-        "",
-        "A body remains at rest or in uniform rectilinear motion "
-        "unless acted upon by a net external force. "
-        "Inertia is the tendency of matter to resist changes in its state of motion.",
+        "I",
+        "An inertial frame is one in which every free particle moves at constant velocity. "
+        "Newton's first law asserts that such frames exist. For short laboratory experiments "
+        "the ground is often a useful approximation. On a rotating platform, even a free "
+        "particle can trace a curved path relative to the observer.",
         {
             {
-                "First Law (Law of Inertia)",
-                "ΣF = 0  ⟺  a = 0  ⟺  v = const",
-                "—",
-                "Originally stated by Galileo, formalized by Newton (1687).\n"
-                "An isolated body (no net force) never spontaneously changes speed or direction.\n\n"
-                "Inertial reference frames:\n"
-                "  Newton's laws hold only in frames that are themselves\n"
-                "  not accelerating — called inertial frames.\n"
-                "  The Earth is approximately inertial for most problems.\n\n"
-                "Consequence:\n"
-                "  If ΣF = 0, the body is in mechanical equilibrium.\n"
-                "  It may be at rest OR moving at constant velocity.\n"
-                "  Both are equivalent — motion is relative."
+                "Translational equilibrium",
+                "ΣF = 0  ⇒  v = constant,   r = r₀ + vt",
+                "F in N, v in m/s, r in m",
+                "For a particle subject to balanced forces, acceleration vanishes. Integrate "
+                "twice to get the straight trajectory, including rest as v = 0. For an extended "
+                "body this predicts center-of-mass motion. Rotation requires a separate torque balance."
             },
             {
-                "Inertia and Mass",
-                "Inertia ∝ mass m   [kg]",
-                "[m] = kg",
-                "Mass quantifies inertia: a more massive body is harder to accelerate.\n"
-                "  → Same force on 2 kg vs 10 kg: the 10 kg accelerates 5× less.\n\n"
-                "Mass is an intrinsic scalar property of matter.\n"
-                "It is NOT the same as weight (which depends on g)."
+                "Comparing two inertial observers",
+                "r′ = r − ut,   v′ = v − u,   a′ = a",
+                "m, m/s and m/s²",
+                "Let parallel axes coincide at t = 0 and move the second origin at constant "
+                "velocity u. Differentiate the relative position twice. The common acceleration "
+                "explains why both observers agree on whether a force is needed. This Galilean "
+                "transformation assumes a common time and speeds small compared with light."
+            },
+            {
+                "Inertial mass",
+                "m₁/m₂ = |a₂|/|a₁|",
+                "dimensionless",
+                "Compare the response of two particles to the same nonzero net force using "
+                "the second law. The less responsive particle has the greater inertial mass. "
+                "Its weight also depends on the local gravitational field."
             }
         },
-        { "newton_second", "newton_third" },
-        ""
+        {"velocity_acceleration_2d", "newton_second", "weight_normal"},
+        track,
+        "Disable friction and the spring. Give a 2 kg cart an impulse of 6 N·s from rest "
+        "and remove the drive. It coasts at 3 m/s, covering 12 m in 4 s. An observer "
+        "moving alongside at 3 m/s records zero displacement over the same interval.",
+        "OpenStax, University Physics Volume 1, §§4.5 and 5.2–5.3."
     });
 
-    // =========================================================
-    //  2. NEWTON'S SECOND LAW — F = m·a
-    // =========================================================
     topics.push_back({
         "newton_second",
-        "Newton's Second Law — F = m·a",
-        "",
-        "The acceleration of a body is directly proportional to the net force "
-        "acting on it and inversely proportional to its mass. "
-        "This is the fundamental equation of classical dynamics.",
+        "Newton's Second Law — Force and Acceleration",
+        "II",
+        "Choose a particle or a fixed collection of particles, specify an inertial frame "
+        "and draw only the forces that outside bodies exert on that system. The resultant "
+        "determines how momentum changes. Velocity and force can point in different directions.",
         {
             {
-                "Second Law",
-                "ΣF = m · a\n"
-                "a  = ΣF / m",
-                "[F] = N = kg·m/s²",
-                "ΣF: vector sum of ALL forces acting on the body.\n"
-                "m:  inertial mass (scalar, always positive).\n"
-                "a:  resulting acceleration (vector, same direction as ΣF).\n\n"
-                "Key points:\n"
-                "  → a is INSTANTANEOUS: it reflects the force at that moment.\n"
-                "  → If ΣF changes over time, so does a.\n"
-                "  → Only external forces count: internal forces cancel (3rd law).\n\n"
-                "Momentum form (more general):\n"
-                "  ΣF = dp/dt = d(mv)/dt\n"
-                "  Reduces to F=ma when mass is constant."
+                "Momentum balance",
+                "ΣF_ext = dP/dt = M a_cm",
+                "N = kg·m/s²",
+                "For constant total mass M, sum particle momenta to obtain P = M v_cm. "
+                "Differentiate and cancel internal action–reaction pairs. For a rocket losing "
+                "fuel, account for momentum flowing out with the exhaust before applying a "
+                "balance to the rocket alone."
             },
             {
-                "Superposition of Forces",
-                "ΣF = F₁ + F₂ + ... + Fₙ",
-                "[F] = N",
-                "Forces are vectors — they add geometrically (head-to-tail).\n"
-                "Each force is independent: knowing one doesn't tell you the others.\n\n"
-                "Free body diagram (FBD):\n"
-                "  Draw the body in isolation. Draw ALL forces as arrows.\n"
-                "  The net arrow gives you ΣF → then apply a = ΣF/m.\n"
-                "  Never include forces the body exerts ON others."
+                "Constructing a free-body diagram",
+                "ax = ΣFx/m,   ay = ΣFy/m",
+                "m/s²",
+                "Resolve each force along fixed perpendicular axes. Sum the signed components "
+                "and divide by the positive mass. One newton is the net force that gives "
+                "1 kg an acceleration of 1 m/s². Forces may depend on the position or velocity."
             },
             {
-                "1 Newton defined",
-                "1 N = 1 kg · m/s²",
-                "[F] = N",
-                "The force needed to accelerate 1 kg by 1 m/s² in 1 second.\n"
-                "Reference values:\n"
-                "  Weight of ~100g apple : ≈ 1 N\n"
-                "  Weight of adult (70kg): ≈ 686 N\n"
-                "  Thrust of space rocket: ~ 10⁷ N"
+                "A turn at constant speed",
+                "ΣF_inward = m |v|²/R",
+                "N",
+                "Project the vector equation onto the instantaneous inward normal of a circle. "
+                "The term centripetal describes the required resultant. Count each physical "
+                "force once, including any component of gravity or contact force along that normal."
             }
         },
-        { "newton_first", "newton_third", "weight_normal", "linear_momentum" },
-        ""
+        {"newton_first", "newton_third", "linear_momentum", "uniform_circular_motion"},
+        track,
+        "On a frictionless level track a 10 N drive accelerates a 2 kg cart at 5 m/s². "
+        "For a 10 kg cart the same drive gives 1 m/s². Remove the drive and both keep "
+        "their acquired velocities. Compare the net force and the velocity change in the same time interval.",
+        "OpenStax, University Physics Volume 1, §§5.3, 5.7, 6.3 and 9.6–9.7."
     });
 
-    // =========================================================
-    //  3. NEWTON'S THIRD LAW — Action–Reaction
-    // =========================================================
     topics.push_back({
         "newton_third",
-        "Newton's Third Law — Action & Reaction",
-        "",
-        "For every force that body A exerts on body B, body B exerts "
-        "an equal and opposite force on body A. "
-        "Forces always come in pairs — but they act on DIFFERENT bodies.",
+        "Newton's Third Law — Action and Reaction",
+        "III",
+        "Two colliding balls press on each other. Each force belongs on the diagram of "
+        "the body receiving it. In this Newtonian contact model the pair acts simultaneously "
+        "and the two forces have equal magnitudes and opposite directions.",
         {
             {
-                "Third Law",
-                "F_AB = -F_BA\n"
-                "|F_AB| = |F_BA|",
-                "[F] = N",
-                "F_AB: force exerted BY body A ON body B.\n"
-                "F_BA: force exerted BY body B ON body A (reaction).\n\n"
-                "The two forces:\n"
-                "  → Are equal in magnitude\n"
-                "  → Are opposite in direction\n"
-                "  → Act on DIFFERENT bodies (never cancel each other)\n"
-                "  → Are of the same type (both contact, both gravitational...)\n"
-                "  → Act simultaneously — there is no delay\n\n"
-                "Common mistake: thinking action and reaction cancel.\n"
-                "They don't — they're on different bodies, so they\n"
-                "appear in DIFFERENT free body diagrams."
+                "Identify the interaction",
+                "F(A on B) = −F(B on A)",
+                "N",
+                "Exchange the names of the bodies while keeping the interaction the same. "
+                "A book pushes down on a table and the table pushes up on the book. The "
+                "book's weight is a separate interaction with Earth. Its partner is the "
+                "book's gravitational attraction on Earth."
             },
             {
-                "Classic examples",
-                "Rocket: gas pushed back → rocket pushed forward\n"
-                "Walk:  foot pushes Earth back → Earth pushes foot forward\n"
-                "Book on table: W = -N  (different types! not 3rd law pair)",
-                "—",
-                "The book-table example is a common confusion:\n"
-                "  W (gravity on book, by Earth) and N (contact, by table)\n"
-                "  are NOT a Newton's 3rd law pair — they're on the SAME body.\n"
-                "  The real pairs are:\n"
-                "    W_book↓  ↔  W_Earth↑  (gravitational, book↔Earth)\n"
-                "    N_table↑ ↔  N_book↓   (contact, table↔book)"
+                "Separate accelerations",
+                "mA aA = −mB aB",
+                "N",
+                "When the pair provides the only forces, apply the second law separately. "
+                "The lighter partner has the larger acceleration. Walking and rocket propulsion "
+                "also transfer momentum to a partner, the ground or the ejected gas."
+            },
+            {
+                "Combine the bodies",
+                "d(pA + pB)/dt = ΣF_ext",
+                "N",
+                "Add the two momentum equations. Internal forces cancel in the sum. During "
+                "a short collision, external impulses along the impact axis can often be "
+                "neglected. For electromagnetic systems, the fields themselves may also "
+                "carry momentum."
             }
         },
-        { "newton_second", "weight_normal" },
-        ""
+        {"newton_second", "weight_normal", "linear_momentum", "collisions"},
+        cradle,
+        "Two carts of masses 1 kg and 3 kg repel each other with 6 N on a frictionless "
+        "track. Their accelerations are +6 m/s² and −2 m/s². The center-of-mass acceleration "
+        "is (1 × 6 − 3 × 2)/4 = 0 m/s². In the cradle, compare opposite momentum changes at contact.",
+        "OpenStax, University Physics Volume 1, §§5.5 and 9.3."
     });
 
-    // =========================================================
-    //  4. LINEAR MOMENTUM & IMPULSE
-    // =========================================================
     topics.push_back({
         "linear_momentum",
-        "Linear Momentum & Impulse",
-        "",
-        "Linear momentum p = m·v is the quantity of motion. "
-        "Impulse J = F·Δt changes momentum. "
-        "When net force is zero, momentum is conserved — one of the most powerful laws in physics.",
+        "Linear Momentum and Impulse",
+        "p",
+        "The momentum p of a particle is its mass times its velocity. Its sign along a chosen "
+        "axis matters. An impulse describes the cumulative effect of force during a finite "
+        "time interval, even when the peak force during impact is hard to measure.",
         {
             {
-                "Linear momentum",
-                "p = m · v",
-                "[p] = kg·m/s",
-                "Momentum is a vector: same direction as velocity.\n"
-                "A slow massive body can have the same momentum as a fast light one.\n\n"
-                "Newton's 2nd law in momentum form:\n"
-                "  ΣF = dp/dt\n"
-                "  This is the original formulation — more general than F=ma.\n"
-                "  Applies even when mass varies (rockets, rain falling on cart)."
+                "Momentum and center of mass",
+                "p = mv,   P = Σpᵢ = M v_cm",
+                "kg·m/s",
+                "For fixed masses the center of mass is the weighted mean r_cm = Σmᵢrᵢ/M. "
+                "Differentiate in time. Particles with opposite momenta can give zero total "
+                "momentum while each has positive kinetic energy."
             },
             {
-                "Impulse",
-                "J = F · Δt   (constant force)\n"
-                "J = ∫F dt    (general)",
-                "[J] = N·s = kg·m/s",
-                "Impulse measures the effect of a force over time.\n\n"
-                "Impulse-Momentum Theorem:\n"
-                "  J = ΔP = m·(v_f - v_i)\n\n"
-                "Practical use — collisions and impacts:\n"
-                "  In a car crash: J = Δp is fixed (car stops from 100 km/h).\n"
-                "  Airbag increases Δt → reduces peak force F = J/Δt.\n"
-                "  Same ΔP, much less peak force."
+                "Impulse–momentum theorem",
+                "J = ∫ ΣF_ext dt = P_final − P_initial",
+                "N·s = kg·m/s",
+                "Integrate dP/dt over the interaction. Each impulse component is the signed "
+                "area under the corresponding force–time graph. The product F Δt gives "
+                "the exact impulse for constant force or the time-averaged force."
             },
             {
-                "Conservation of momentum",
-                "If ΣF_ext = 0  →  p_total = const\n"
-                "m₁·v₁ + m₂·v₂ = const",
-                "[p] = kg·m/s",
-                "In an isolated system (no external forces), total momentum is conserved.\n\n"
-                "Applies in:\n"
-                "  → Collisions (elastic and inelastic)\n"
-                "  → Explosions\n"
-                "  → Rocket propulsion\n\n"
-                "Note: momentum conservation is more fundamental than energy conservation\n"
-                "— it holds even in perfectly inelastic collisions where KE is lost."
+                "An isolated direction",
+                "Σmᵢ vᵢx(final) = Σmᵢ vᵢx(initial)",
+                "kg·m/s",
+                "If the total external impulse projected on x vanishes, this component of "
+                "momentum has the same value at both endpoints. In a cradle near its lowest "
+                "point this is a useful impact approximation. Tension can change horizontal "
+                "momentum over a full swing."
             }
         },
-        { "newton_second", "newton_third" },
-        "demos/NewtonsCradle/newtons_cradle_demo"
+        {"newton_second", "newton_third", "collisions", "work_energy"},
+        cradle,
+        "A 75 kg passenger slows from 20 m/s to rest. The impulse is −1500 N·s. "
+        "Extending the stopping time from 0.05 s to 0.15 s reduces the magnitude of the "
+        "mean force from 30 kN to 10 kN. The peak depends on the shape of the force pulse.",
+        "OpenStax, University Physics Volume 1, §§9.1–9.3 and 9.6."
     });
 
-    // =========================================================
-    //  5. WEIGHT & NORMAL FORCE
-    // =========================================================
     topics.push_back({
-        "weight_normal",
-        "Weight & Normal Force",
-        "",
-        "Weight is the gravitational force on a body near a planet's surface. "
-        "The normal force is the surface's perpendicular reaction. "
-        "They are NOT a Newton's 3rd law pair.",
+        "collisions",
+        "Collisions and Newton's Cradle",
+        "e",
+        "Model two smooth balls during a brief central impact. Let u₁ > u₂ be the incoming "
+        "velocities and v₁, v₂ the outgoing velocities along the line of centers. Neglect "
+        "external impulse along this line. Gravity and the supporting strings govern the "
+        "swings between contacts.",
         {
             {
-                "Weight",
-                "W = m · g   (downward)\n"
-                "|W| = m · g",
-                "[W] = N",
-                "g = gravitational field strength [m/s²]\n"
-                "  Earth surface: g ≈ 9.81 m/s²\n"
-                "  Moon surface:  g ≈ 1.62 m/s²\n"
-                "  Mars surface:  g ≈ 3.71 m/s²\n\n"
-                "Weight vs Mass:\n"
-                "  Mass m: intrinsic, scalar, same everywhere [kg]\n"
-                "  Weight W: force, vector, depends on g [N]\n"
-                "  Same mass weighs 6× less on the Moon."
+                "Approach and separation",
+                "e = (v₂ − v₁)/(u₁ − u₂)",
+                "dimensionless",
+                "The coefficient of restitution compares relative speeds after and before "
+                "impact. In a passive collision 0 ≤ e ≤ 1. For e = 0 the balls leave with "
+                "the same normal velocity. The elastic limit e = 1 reverses relative velocity."
             },
             {
-                "Normal force — flat surface",
-                "N = m · g          (no vertical acceleration)\n"
-                "N = m · (g + ay)   (in elevator)",
-                "[N] = N",
-                "The normal force adjusts to prevent penetration into the surface.\n\n"
-                "Elevator scenarios (ay = vertical acceleration of elevator):\n"
-                "  ay > 0 (accelerating up)   → N > mg  (feel heavier)\n"
-                "  ay = 0 (constant speed)     → N = mg\n"
-                "  ay < 0 (accelerating down)  → N < mg  (feel lighter)\n"
-                "  ay = -g (free fall)          → N = 0   (weightlessness)\n\n"
-                "Weightlessness is NOT the absence of gravity —\n"
-                "it's the absence of a normal force (nothing pushes back)."
+                "Impulse on the second ball",
+                "J = (1 + e) μ (u₁ − u₂),   μ = m₁m₂/(m₁ + m₂)",
+                "J in N·s, reduced mass μ in kg",
+                "The contact impulse gives v₁ = u₁ − J/m₁ and v₂ = u₂ + J/m₂. Substitute "
+                "in the restitution law and solve for J. Equal masses in an elastic collision "
+                "exchange velocities. A chain of successive pair impacts approximates a "
+                "cradle, where real contacts can overlap in time."
             },
             {
-                "Normal force — inclined plane",
-                "N = m · g · cos(θ)\n"
-                "W_∥ = m · g · sin(θ)   (along slope, downhill)\n"
-                "W_⊥ = m · g · cos(θ)   (into surface)",
-                "[N] = N, [θ] = rad",
-                "Decompose weight into components parallel and perpendicular to slope:\n"
-                "  W_⊥ = m·g·cos θ → balanced by N (no penetration)\n"
-                "  W_∥ = m·g·sin θ → causes acceleration down the slope\n\n"
-                "At θ=0°: W_∥=0, N=mg (flat surface)\n"
-                "At θ=90°: W_∥=mg, N=0 (vertical wall — free fall)"
+                "Kinetic energy converted into internal energy",
+                "K_before − K_after = ½μ(1 − e²)(u₁ − u₂)²",
+                "J",
+                "Split kinetic energy into center-of-mass translation and relative motion. "
+                "The first part is unchanged. The second scales by e². Lost mechanical energy "
+                "can appear as vibration, heat and sound, with total energy conserved."
+            },
+            {
+                "Speed just before the first impact",
+                "u = √(2gL(1 − cos θ₀))",
+                "m/s",
+                "A ball released from rest at angle θ₀ from the downward vertical falls by "
+                "L(1 − cos θ₀) for pendulum length L. Equate mgh to mu²/2, assuming negligible "
+                "drag and a taut, inextensible suspension. No small-angle approximation is needed."
             }
         },
-        { "newton_second", "friction", "inclined_plane" },
-        ""
+        {"linear_momentum", "newton_third", "work_energy", "shm_intro"},
+        cradle,
+        "For two 1 kg balls approaching at 2 m/s and 0 m/s with e = 0.8, the impulse "
+        "is 1.80 N·s. The outgoing velocities are 0.20 and 1.80 m/s. Total momentum stays "
+        "at 2 kg·m/s while kinetic energy falls from 2.00 to 1.64 J.",
+        "OpenStax, University Physics Volume 1, §§9.3–9.4 and 15.4. "
+        "J. R. Taylor, Classical Mechanics, ch. 8."
     });
 
-    // =========================================================
-    //  6. FRICTION
-    // =========================================================
     topics.push_back({
-        "friction",
-        "Static & Kinetic Friction",
-        "",
-        "Friction is the tangential force between surfaces in contact. "
-        "Static friction prevents motion; kinetic friction opposes sliding. "
-        "It always acts parallel to the surface, opposing relative motion (or tendency of motion).",
-        {
-            {
-                "Kinetic friction",
-                "fk = μk · N",
-                "[fk] = N",
-                "Acts when surfaces are sliding against each other.\n"
-                "Direction: always opposite to velocity (opposes motion).\n\n"
-                "μk = kinetic friction coefficient (dimensionless, 0–1 typically)\n"
-                "N  = normal force\n\n"
-                "Amontons' laws (empirical, approximate):\n"
-                "  1. fk is proportional to N\n"
-                "  2. fk is independent of contact area\n"
-                "  3. fk is (approximately) independent of sliding speed\n\n"
-                "Typical values of μk:\n"
-                "  Ice on ice: 0.02    Wood on wood: 0.2\n"
-                "  Rubber on dry road: 0.7    Steel on steel: 0.1–0.5"
-            },
-            {
-                "Static friction",
-                "fs ≤ μs · N\n"
-                "fs_max = μs · N   (threshold of motion)",
-                "[fs] = N",
-                "Acts when surfaces are at rest relative to each other.\n"
-                "Adjusts to exactly balance the applied tangential force,\n"
-                "up to its maximum value fs_max = μs·N.\n\n"
-                "Always: μk < μs   (harder to START than to keep moving)\n\n"
-                "When F_applied > μs·N:\n"
-                "  → body starts sliding\n"
-                "  → friction drops from μs·N to μk·N  (discontinuous jump)"
-            },
-            {
-                "Angle of repose",
-                "tan(θ_max) = μs\n"
-                "θ_max = arctan(μs)",
-                "[θ] = rad",
-                "The critical slope angle at which a body just begins to slide.\n\n"
-                "For θ < θ_max: body remains at rest (static friction)\n"
-                "For θ ≥ θ_max: body slides (kinetic friction)\n\n"
-                "Practical use: measuring μs without force gauges — just tilt\n"
-                "a surface until the object starts to slide and measure the angle."
-            }
-        },
-        { "weight_normal", "inclined_plane", "newton_second" },
-        ""
-    });
+        "weight_normal", "Weight and the normal reaction", "N",
+        "Weight is the gravitational force on a body. The normal force is exerted by a surface "
+        "in contact with it. Both act on the body. Their reaction partners act on the attracting "
+        "mass and the supporting surface respectively. A scale measures the contact force.",
+        {{"Local weight", "W = m g", "N",
+          "At altitude h above a spherical nonrotating planet, g = GM/(R + h)². If h and the "
+          "extent of the experiment are small compared with R, g is nearly constant and vertical."},
+         {"Apparent weight", "N = m(g + a_y)", "N",
+          "Take upward as positive in an inertial frame. For an elevator passenger with no other "
+          "vertical forces, N − mg = m a_y. At a_y = −g the passenger loses support. A floor "
+          "cannot supply a negative normal force."},
+         {"Contact on a slope", "N = mg cos θ", "N",
+          "Resolve weight perpendicular to a fixed straight incline of angle θ. Contact enforces "
+          "zero normal acceleration. Curvature or additional applied forces change this balance."}},
+        {"newton_second", "newton_third", "inclined_plane", "gravity"}, ramp,
+        "A 5 kg package on a 30° ramp has weight 49.05 N but presses on the surface with only "
+        "42.48 N. Increase the angle toward 90° and watch the normal component approach zero.",
+        "OpenStax, University Physics Volume 1, §§5.4, 5.6 and 6.1."});
 
-    // =========================================================
-    //  7. INCLINED PLANE
-    // =========================================================
     topics.push_back({
-        "inclined_plane",
-        "Inclined Plane",
-        "",
-        "The inclined plane combines weight decomposition, normal force, "
-        "and friction in the archetypal dynamics problem. "
-        "It bridges Newton's laws and real-world motion on slopes.",
-        {
-            {
-                "Force decomposition",
-                "N     = m · g · cos(θ)\n"
-                "W_∥  = m · g · sin(θ)    [downhill]\n"
-                "fk    = μk · N = μk · m · g · cos(θ)",
-                "[θ] = rad",
-                "Choose axes along and perpendicular to the slope:\n"
-                "  y-axis: ⊥ to slope → N - W_⊥ = 0 → N = m·g·cos θ\n"
-                "  x-axis: along slope → ΣF = W_∥ - fk = m·a\n\n"
-                "This is why choosing smart axes matters in dynamics:\n"
-                "the problem reduces to 1D along the slope."
-            },
-            {
-                "Acceleration down the slope",
-                "a = g · (sin θ - μk · cos θ)     [sliding down]\n"
-                "a = g · (sin θ + μk · cos θ)     [pushed up, decelerating]",
-                "[a] = m/s²",
-                "Frictionless (μk=0):  a = g·sin θ  (independent of mass!)\n"
-                "With friction:        a = g·(sin θ - μk·cos θ)\n\n"
-                "Condition to slide: tan θ > μk  (kinetic) or tan θ > μs (static)\n\n"
-                "When pushed uphill:\n"
-                "  Both gravity component AND friction oppose upward motion\n"
-                "  → deceleration is stronger going up than acceleration going down."
-            },
-            {
-                "Useful derived quantities",
-                "v at bottom:  v = sqrt(2·a·L)\n"
-                "Time to slide: t = sqrt(2·L/a)\n"
-                "Angle of repose: θ_max = arctan(μs)",
-                "[v]=m/s, [t]=s, [L]=m",
-                "Starting from rest at top of slope length L:\n"
-                "  v² = 2·a·L  (from v² = v₀² + 2·a·Δx)\n"
-                "  t  = sqrt(2L/a)  (from L = ½·a·t²)\n\n"
-                "Note: all quantities are independent of mass m\n"
-                "(mass cancels in F_net = m·a when only gravity and friction act)."
-            }
-        },
-        { "weight_normal", "friction", "newton_second" },
-        "demos/InclinedPlane/inclined_plane_demo"
-    });
+        "friction", "Static and kinetic friction", "μ",
+        "Dry friction is an empirical model for tangential contact. The coefficients describe a "
+        "pair of surfaces and their condition. Treating them as constants ignores temperature, "
+        "wear and speed dependence. Decide whether sticking is possible before assuming sliding.",
+        {{"Static range", "|f_s| ≤ μ_s N", "N",
+          "Set relative acceleration to zero and solve the force balance for the required friction. "
+          "If it lies within this bound, contact can stick. The limiting value only applies at "
+          "impending slip."},
+         {"Kinetic force", "f_k = −μ_k N sign(v_rel)", "N",
+          "With one tangential coordinate the sign opposes sliding relative to the other surface. "
+          "For a stationary surface the power is −μ_k N |v|. Recheck sticking when v reaches zero."},
+         {"Angle of repose", "θ_max = arctan μ_s", "rad",
+          "At the threshold mg sin θ = μ_s mg cos θ. The ratio removes the dependence on mass "
+          "and gravity for a rigid block on a plane without additional forces."}},
+        {"weight_normal", "inclined_plane", "work_energy"}, ramp,
+        "Take μ_s = 0.50 and μ_k = 0.30. At 25° the ratio tan θ = 0.466 allows sticking. At "
+        "30° the same block slips and accelerates at 9.81(0.5 − 0.30 × 0.866) = 2.36 m/s².",
+        "OpenStax, University Physics Volume 1, §6.2. J. R. Taylor, Classical Mechanics, ch. 1."});
 
-    // =========================================================
-    //  8. HOOKE'S LAW & SPRINGS
-    // =========================================================
     topics.push_back({
-        "spring_hooke",
-        "Hooke's Law & Springs",
-        "",
-        "Elastic forces follow Hooke's Law: F = -k·x. "
-        "The spring always pushes/pulls toward equilibrium. "
-        "This restoring force is the origin of oscillatory motion.",
-        {
-            {
-                "Hooke's Law",
-                "F = -k · x",
-                "[k] = N/m",
-                "k = spring constant (stiffness): larger k → stiffer spring\n"
-                "x = displacement from natural/equilibrium length\n"
-                "F = restoring force (always opposes displacement)\n\n"
-                "x > 0 (stretched): F < 0 (pulls back)\n"
-                "x < 0 (compressed): F > 0 (pushes forward)\n\n"
-                "Valid only within the elastic limit (Hooke's regime).\n"
-                "Beyond it, the material deforms plastically."
-            },
-            {
-                "Elastic potential energy",
-                "Ep = ½ · k · x²",
-                "[Ep] = J",
-                "Always non-negative (parabola in x).\n"
-                "Minimum (zero) at equilibrium x=0.\n"
-                "Maximum at maximum displacement (amplitude A).\n\n"
-                "From Ep = ∫₀ˣ k·x dx = ½·k·x²\n\n"
-                "Energy conservation in spring-mass system:\n"
-                "  E_total = ½·m·v² + ½·k·x² = ½·k·A² = const\n"
-                "  At x=0: all KE (v = v_max = A·ω₀)\n"
-                "  At x=A: all PE (v = 0)"
-            },
-            {
-                "Springs in series and parallel",
-                "Series:   1/k_eq = 1/k₁ + 1/k₂\n"
-                "Parallel: k_eq   = k₁  + k₂",
-                "[k] = N/m",
-                "Series: same force through each spring → elongations add\n"
-                "  k_eq = k₁·k₂/(k₁+k₂)   (always < both k₁, k₂)\n\n"
-                "Parallel: same elongation, forces add\n"
-                "  k_eq = k₁+k₂   (always > both k₁, k₂)\n\n"
-                "Analogy with resistors: springs in series ↔ resistors in parallel\n"
-                "(and vice versa) — same mathematical structure."
-            }
-        },
-        { "newton_second", "shm_intro", "work_energy" },
-        "demos/SpringOscillator/spring_oscillator_demo"
-    });
+        "inclined_plane", "Motion on an inclined plane", "θ",
+        "Take x along a straight fixed ramp, positive downhill. Release a point mass from rest at "
+        "the top. Ignore air drag and rotation. The laboratory ends the trajectory at the foot "
+        "of the ramp, before any impact with the floor.",
+        {{"Resolve the weight", "W_parallel = mg sin θ,   N = mg cos θ", "N",
+          "Rotating the axes through θ places the vertical at angle θ to the inward normal. "
+          "The support force does no work along this straight path."},
+         {"Sliding acceleration", "a = g (sin θ − μ_k cos θ)", "m/s²",
+          "Subtract kinetic friction from the downhill component and divide by m. For a block "
+          "already sliding uphill the friction term changes to a plus sign until it stops."},
+         {"Travel over length L", "v_f = √(2aL),   t_f = √(2L/a)", "m/s, s",
+          "For a release from rest above the static threshold with a positive, integrate twice to "
+          "obtain x = at²/2. Alternatively use the loss of gravitational potential minus μ_k NL."}},
+        {"uniformly_accelerated_motion", "friction", "work_energy"}, ramp,
+        "A frictionless 10 m ramp at 30° drops 5 m. From rest, a = 4.905 m/s², t = 2.02 s "
+        "and v = 9.90 m/s. Free fall through 5 m gives the same speed in half the time.",
+        "OpenStax, University Physics Volume 1, §§6.1–6.2 and 8.3."});
 
-    // =========================================================
-    //  9. WORK & KINETIC ENERGY
-    // =========================================================
     topics.push_back({
-        "work_energy",
-        "Work & Kinetic Energy",
-        "",
-        "Work is the energy transferred by a force over a displacement. "
-        "The work-energy theorem connects dynamics (forces) with energetics (energy): "
-        "W_net = ΔEk. This is often the fastest path to solving dynamics problems.",
-        {
-            {
-                "Work",
-                "W = F · Δr = |F|·|Δr|·cos(α)\n"
-                "W = ∫F·dr   (general)",
-                "[W] = J = N·m",
-                "α = angle between force and displacement vectors.\n\n"
-                "W > 0: force and displacement in same direction (force does work ON body)\n"
-                "W = 0: force perpendicular to displacement (e.g. normal force, centripetal)\n"
-                "W < 0: force opposes displacement (e.g. friction, drag)\n\n"
-                "Work is a scalar — not a vector."
-            },
-            {
-                "Kinetic energy",
-                "Ek = ½ · m · v²",
-                "[Ek] = J",
-                "Energy associated with motion.\n"
-                "Always ≥ 0 (quadratic in v).\n\n"
-                "Ek depends on the reference frame — different observers\n"
-                "measure different speeds and thus different kinetic energies."
-            },
-            {
-                "Work-Energy Theorem",
-                "W_net = ΔEk = ½·m·vf² - ½·m·vi²",
-                "[W] = J",
-                "The net work done on a body equals its change in kinetic energy.\n\n"
-                "Proof: W = ∫F·dr = ∫m·a·v dt = m·∫v dv = ½m(vf²-vi²)\n\n"
-                "Power:\n"
-                "  P = dW/dt = F · v   [W = J/s]\n"
-                "  Instantaneous power = dot product of force and velocity.\n\n"
-                "Strategic advantage:\n"
-                "  No need to know how forces vary over time — just need\n"
-                "  initial and final speeds. Much faster than integrating F=ma."
-            }
-        },
-        { "newton_second", "spring_hooke", "friction" },
-        "demos/WorkEnergy/work_energy_demo"
-    });
+        "spring_hooke", "Elastic response and Hooke’s law", "k",
+        "Measure displacement x from equilibrium. Around a stable minimum, a smooth potential "
+        "has zero slope and positive curvature k. Keeping its quadratic term gives an ideal "
+        "linear spring. Large deflections, hysteresis and permanent deformation require other models.",
+        {{"Restoring force", "F = −kx", "N, with k in N/m",
+          "Expand U about equilibrium. The leading nonconstant term is kx²/2. Taking −dU/dx "
+          "gives a force directed back toward the minimum on either side."},
+         {"Elastic energy", "U(x) − U(0) = kx²/2", "J",
+          "Integrate the force required to extend the spring quasistatically. For a vertical "
+          "spring, gravity shifts the static extension to mg/k but leaves the local curvature k."},
+         {"Combining massless springs", "1/k_s = 1/k₁ + 1/k₂,   k_p = k₁ + k₂", "N/m for k",
+          "Series springs carry equal forces, so their extensions add. Parallel springs have "
+          "equal extension, so their forces add."}},
+        {"newton_second", "work_energy", "shm_intro"}, oscillator,
+        "Two 20 N/m springs provide 10 N/m in series or 40 N/m in parallel. At x = 0.10 m "
+        "the parallel pair stores 0.20 J, four times the energy of the series pair.",
+        "OpenStax, University Physics Volume 1, §§7.1, 8.1 and 15.1."});
 
-    // =========================================================
-    //  10. SIMPLE HARMONIC MOTION (intro)
-    // =========================================================
     topics.push_back({
-        "shm_intro",
-        "Simple Harmonic Motion (intro)",
-        "",
-        "When the net force is always proportional and opposite to displacement "
-        "(like a spring: F = -k·x), the result is Simple Harmonic Motion. "
-        "This is the most important type of oscillation in physics.",
-        {
-            {
-                "Origin of SHM",
-                "F = -k·x  →  m·ẍ = -k·x\n"
-                "Solution: x(t) = A·cos(ω₀·t + φ₀)",
-                "—",
-                "Any system with a linear restoring force oscillates as SHM.\n"
-                "The ODE m·ẍ + k·x = 0 has the solution:\n"
-                "  x(t) = A·cos(ω₀t + φ₀)\n\n"
-                "where:\n"
-                "  A  = amplitude (max displacement)    [m]\n"
-                "  ω₀ = angular frequency = sqrt(k/m)   [rad/s]\n"
-                "  φ₀ = initial phase                   [rad]"
-            },
-            {
-                "Key quantities",
-                "ω₀ = sqrt(k/m)\n"
-                "T  = 2π/ω₀ = 2π·sqrt(m/k)\n"
-                "f  = 1/T = (1/2π)·sqrt(k/m)",
-                "[ω₀]=rad/s, [T]=s, [f]=Hz",
-                "Isochronism: T is INDEPENDENT of amplitude A.\n"
-                "  Doubling the amplitude doesn't change the period.\n"
-                "  (Valid while Hooke's law holds)\n\n"
-                "Increasing k (stiffer spring) → higher ω₀ → shorter T\n"
-                "Increasing m (heavier body) → lower ω₀ → longer T"
-            },
-            {
-                "Velocity and acceleration in SHM",
-                "x(t) = A·cos(ω₀t + φ₀)\n"
-                "v(t) = -A·ω₀·sin(ω₀t + φ₀)\n"
-                "a(t) = -A·ω₀²·cos(ω₀t + φ₀) = -ω₀²·x(t)",
-                "[x]=m, [v]=m/s, [a]=m/s²",
-                "Note: a(t) = -ω₀²·x(t)  — acceleration is always proportional\n"
-                "to and opposite to displacement. This is the defining property of SHM.\n\n"
-                "Extremes:\n"
-                "  At x = ±A: v = 0, |a| = A·ω₀² (max)\n"
-                "  At x = 0:  |v| = A·ω₀ (max), a = 0\n\n"
-                "Energy:\n"
-                "  E = ½·k·A² = ½·m·(A·ω₀)² = const"
-            }
-        },
-        { "spring_hooke", "work_energy", "newton_second" },
-        "demos/SpringOscillator/spring_oscillator_demo"
-    });
+        "work_energy", "Work, energy and instantaneous power", "W",
+        "Follow the displacement of a particle of constant mass in an inertial frame. Work is "
+        "signed energy transfer along a path. Choosing the system boundary determines whether "
+        "an interaction is counted as external work or stored potential energy.",
+        {{"Work along a path", "W = ∫ F · dr", "J = N m",
+          "Partition the path into short displacements and sum the force projections times "
+          "distance. For a constant force over a straight segment this reduces to F d cos θ."},
+         {"Work–energy theorem", "W_net = ΔK = m(v_f² − v_i²)/2", "J",
+          "Dot m dv/dt = ΣF with v dt. Since v · dv = d(v²)/2, integration gives the kinetic "
+          "energy change. For an instantaneous impulse J in one dimension use ΔK = J(v_i + v_f)/2."},
+         {"Mechanical energy", "Δ(K + U) = W_nonconservative", "J",
+          "For a spring ∫−kx dx = −ΔU. Move this contribution to the left. The track uses "
+          "the same coefficient for static and sliding friction and splits the path at reversals."},
+         {"Power", "P = dW/dt = F · v", "W = J/s",
+          "Differentiate the path integral with respect to time. A braking force has negative "
+          "power. A finite force acting at instantaneous rest has zero instantaneous power."}},
+        {"linear_momentum", "friction", "spring_hooke", "ideal_gas"}, track,
+        "Pull a 5 kg sled with 40 N over 3 m from rest, with μ = 0.20 and no spring. Friction "
+        "removes 29.42 J. The remaining 90.58 J gives 6.02 m/s. At that speed the net power is "
+        "about 182 W. Compare W_net with ΔK while coasting to a stop.",
+        "OpenStax, University Physics Volume 1, §§7.1–7.4 and 8.2."});
 
+    topics.push_back({
+        "shm_intro", "Simple harmonic motion and phase space", "ω",
+        "For one mass and a linear spring without drag, acceleration is proportional to the "
+        "negative displacement. Phase specifies where the system is in a cycle. Two initial "
+        "conditions fix both the amplitude and phase of the motion.",
+        {{"Normal frequency", "ω₀ = √(k/m),   T = 2π/ω₀,   f = 1/T", "rad/s, s, Hz",
+          "Substitute x = A cos(ωt + φ) into m x″ + kx = 0. Equating coefficients gives mω² = k. "
+          "One cycle corresponds to an increase in phase of 2π."},
+         {"Initial conditions", "x(t) = x₀ cos(ω₀t) + (v₀/ω₀) sin(ω₀t)", "m",
+          "At t = 0 the cosine gives x₀. Differentiating gives v(0) = v₀. Thus A² = x₀² + "
+          "(v₀/ω₀)², the peak speed is ω₀A and the peak acceleration is ω₀²A."},
+         {"Phase ellipse", "x² + (v/ω₀)² = A²", "m²",
+          "Multiply the equation of motion by v and integrate. Constant total energy kA²/2 "
+          "defines an ellipse in the x,v plane. At equilibrium all energy is kinetic."}},
+        {"spring_hooke", "uniform_circular_motion", "damped_oscillations"}, oscillator,
+        "With k = 16 N/m, m = 1 kg, A = 0.50 m and zero damping, T = 1.571 s and E = 2 J. "
+        "At a quarter period after release from +A, x = 0 and v = −2 m/s.",
+        "OpenStax, University Physics Volume 1, §§15.1–15.3."});
+
+    topics.push_back({
+        "damped_oscillations", "Viscous damping and critical response", "b",
+        "A linear damper exerts −bv with b ≥ 0. The model describes a passive oscillator without "
+        "external drive. In the lab a mass is released from x₀ with zero initial velocity. Vary b "
+        "to explore the transition between oscillatory and nonoscillatory relaxation.",
+        {{"Characteristic exponents", "s = −β ± √(β² − ω₀²),   β = b/(2m)", "1/s",
+          "Insert exp(st) into m x″ + b x′ + kx = 0 and divide by m. Complex roots occur below "
+          "b_c = 2√(mk). Above it the solution is a sum of two decaying exponentials."},
+         {"Underdamped release", "x = x₀ exp(−βt) [cos(ωt) + β sin(ωt)/ω]", "m",
+          "Here ω = √(ω₀² − β²). The sine term cancels the initial derivative of the decaying "
+          "envelope. Taking β to zero recovers undamped harmonic motion."},
+         {"Critical limit", "x = x₀ (1 + βt) exp(−βt)", "m",
+          "As ω tends to zero, sin(ωt)/ω tends to t. The repeated root requires both exp(−βt) "
+          "and t exp(−βt). A release from rest approaches equilibrium without crossing it."},
+         {"Energy loss", "d(K + U)/dt = −b v²", "W",
+          "Multiply the equation by v. Compare the exact displacement with the fourth-order "
+          "Runge–Kutta trajectory. Numerical energy loss at b = 0 is an integration error."}},
+        {"shm_intro", "numerical_motion", "work_energy"}, oscillator,
+        "A 1 kg instrument with k = 16 N/m needs b = 8 N s/m for critical damping. At 0.5 s "
+        "the displacement is 3 exp(−2) = 0.406 of its initial value. Compare all three presets.",
+        "J. R. Taylor, Classical Mechanics, ch. 5. OpenStax, University Physics Volume 1, §15.5."});
     return topics;
 }
-
 } // namespace majorana::handbook

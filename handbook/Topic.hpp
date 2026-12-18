@@ -27,6 +27,8 @@ struct Topic {
     std::vector<Formula> formulas;
     std::vector<std::string> related;        
     std::string demo_binary;                  
+    std::string example{};
+    std::string reference{};
 };
 
 struct Chapter {

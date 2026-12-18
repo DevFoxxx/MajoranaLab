@@ -1,16 +1,8 @@
 #pragma once
-#include <string_view>
+#include "Guide.hpp"
+#include "ModernGuides.hpp"
 
 namespace majorana::study {
-struct Guide {
-    std::string_view binary, title;
-    struct Parameter {
-        std::string_view symbol, meaning, unit;
-    };
-    Parameter parameters[5];
-    std::string_view equation, explanation, experiment;
-};
-
 inline constexpr Guide projectile{
     "projectile_demo",
     "Projectile motion",
@@ -93,7 +85,8 @@ inline constexpr Guide cradle{
     "During a short head-on collision, the impulses are equal and opposite. Equal masses exchange "
     "velocities in the elastic limit. Between impacts, gravity converts kinetic energy to "
     "potential energy.",
-    "Release one ball in elastic mode, then repeat with damping. Compare the height reached by the "
+    "Release one ball in elastic mode. Lower restitution with Shift+D. Compare the height reached "
+    "by the "
     "last ball and the peaks of kinetic energy."};
 
 inline constexpr Guide spring{
@@ -122,18 +115,18 @@ inline constexpr Guide work{
     "Only the force component along displacement does work. Friction usually removes mechanical "
     "energy. Power measures how quickly energy changes.",
     "Disable friction and the spring. At constant applied force, compare the gain in kinetic "
-    "energy with force times displacement before the block wraps around."};
+    "energy with force times displacement. Toggle the spring with S and compare signs."};
 
 inline constexpr Guide orbits{
     "orbits_demo",
     "Gravity and orbits",
-    {{"a", "Initial semi-major axis", "length"},
+    {{"a", "Initial semi-major axis", "AU"},
      {"e", "Initial eccentricity", "unitless"},
-     {"r", "Inner pair separation", "length"},
-     {"dA/dt", "Area swept per unit time", "length²/time"},
-     {"E", "Total system energy", "energy"}},
+     {"r", "Inner pair separation", "AU"},
+     {"dA/dt", "Area swept per unit time", "m²/s"},
+     {"E", "Total system energy", "J"}},
     "v² = G(M + m) (2/r - 1/a)",
-    "The demo uses normalized units with G = 1 and initial a = 1. In two-body motion gravity "
+    "The solver uses SI units. One AU is 149 597 870 700 m. In two-body motion gravity "
     "exerts no torque about the focus. Equal areas take equal times, so speed peaks at closest "
     "approach.",
     "Use Left to reach e = 0, then increase e. The period stays fixed at fixed a. Press N to add a "
@@ -148,11 +141,11 @@ inline constexpr Guide gas{
      {"Q / W", "Heat in / work out", "J"},
      {"Delta S", "Gas entropy change", "J/K"}},
     "PV = nRT     Delta U = Q - W",
-    "One mole of monatomic gas follows a reversible path. The signed area under the pressure curve "
+    "Paths 1–4 are reversible. The signed area under the pressure curve "
     "is work. At constant volume, heat changes only internal energy. One kPa times one litre "
     "equals one joule.",
     "Double volume with 1 (isothermal), then 2 (adiabatic). Only the second cools. Try 3 for fixed "
-    "pressure or 4 for fixed volume, where the target is a temperature ratio."};
+    "pressure, 4 for fixed volume, and 5 for free expansion into vacuum."};
 
 inline constexpr Guide flow{
     "flow_demo",
@@ -163,11 +156,11 @@ inline constexpr Guide flow{
      {"P", "Static pressure", "kPa"},
      {"Re", "Reynolds number", "unitless"}},
     "Q = A v     P + rho v² / 2 = constant",
-    "Water flows steadily through a horizontal pipe. The same volume crosses each section per "
+    "A liquid flows steadily through a horizontal pipe. The same volume crosses each section per "
     "second. A smaller area requires greater speed, reducing static pressure in this lossless "
     "model.",
-    "Set the radius ratio to 0.50. Area falls to one quarter, so speed quadruples. Compare Re at "
-    "the throat with the laminar pipe threshold near 2300."};
+    "Set the radius ratio to 0.50. Area falls to one quarter, so speed quadruples. Use M to study "
+    "viscous flow. Double pipe radius and check the sixteenfold change in Q."};
 
 inline constexpr Guide fields{
     "fields_demo",
@@ -181,8 +174,9 @@ inline constexpr Guide fields{
     "Electric fields radiate from positive charges. Magnetic fields circulate around long straight "
     "wires by the right-hand rule. Arrows show direction only. The white probe measures the vector "
     "sum.",
-    "Press S to switch from opposite charges to equal charges. Check cancellation at the midpoint. "
-    "With M, switch to wires and compare the direction of the arrows."};
+    "Press C to centre the probe. S switches from opposite charges to equal charges. Check "
+    "cancellation at the midpoint. "
+    "Press M for wires and compare arrow directions."};
 inline constexpr Guide maxwell{
     "maxwell_demo",
     "Maxwell waves in vacuum",
@@ -196,7 +190,7 @@ inline constexpr Guide maxwell{
     "Their cross product gives the direction of energy transport. The plots use different vertical "
     "scales.",
     "Double the frequency and count the crests. Press D to reverse propagation. Compare the signs "
-    "of both fields at the probe. Doubling peak E quadruples mean intensity."};
+    "at the probe. N refines the grid and T shows a time trace."};
 inline constexpr Guide optics{
     "optics_demo",
     "Refraction and interference",
@@ -211,14 +205,66 @@ inline constexpr Guide optics{
     "At 45 degrees press S to send light from glass into air. The transmitted ray disappears. "
     "Press M and double the slit separation to halve the near-axis fringe spacing."};
 
-inline constexpr const Guide *all[] = {&projectile, &fall,   &circular, &accelerated, &incline,
-                                       &cradle,     &spring, &work,     &orbits,      &gas,
-                                       &flow,       &fields, &maxwell,  &optics};
-inline const Guide *find(std::string_view path) {
+inline constexpr Guide pipe{
+    "flow_demo",
+    "Laminar pipe flow",
+    {{"R", "Internal radius", "mm"},
+     {"L", "Length along the pipe", "m"},
+     {"ΔP", "Pressure drop", "Pa"},
+     {"η", "Dynamic viscosity", "mPa s"},
+     {"Re", "Reynolds number", "unitless"}},
+    "Q = π R⁴ ΔP / (8 η L)",
+    "For developed laminar flow the centre velocity is twice the mean. Arrows trace the "
+    "parabolic profile. The estimate becomes unreliable as turbulence sets in.",
+    "Use the arrows for radius and pressure drop. Double the radius and compare Q. "
+    "Use H to refine the rings and V to change viscosity."};
+
+inline constexpr Guide photons{
+    "duality_demo",
+    "Photoelectric threshold",
+    {{"λ", "Incident wavelength", "nm"},
+     {"φ", "Surface work function", "eV"},
+     {"Kmax", "Maximum electron energy", "eV"},
+     {"Vstop", "Stopping voltage", "V"},
+     {"P", "Incident optical power", "mW"}},
+    "e Vstop = hc / λ − φ     for hc / λ ≥ φ",
+    "An electron can escape only if one photon supplies the work function. The blue "
+    "line marks the longest wavelength that still permits emission.",
+    "Set 400 nm and 2.30 eV. Press L to increase the photon rate at fixed stopping "
+    "voltage. Increase wavelength past the blue line and check the emission threshold."};
+
+inline constexpr Guide slits{
+    "optics_demo",
+    "Two finite slits",
+    {{"λ", "Wavelength", "nm"},
+     {"d", "Centre separation", "µm"},
+     {"a", "Width of each slit", "µm"},
+     {"L", "Screen distance", "m"},
+     {"Δy", "Central fringe spacing", "mm"}},
+    "Δy ≈ λL/d      First minimum at a sin θ = λ",
+    "The slit separation sets the fringe spacing. Each slit has a diffraction envelope "
+    "that attenuates the outer fringes. Width zero gives point sources.",
+    "Use W/S to set width to 50% of separation. Every second interference maximum "
+    "coincides with a diffraction minimum. Q/A adjusts the distance."};
+
+inline constexpr const Guide* all[] = {
+    &projectile, &fall,   &circular,   &accelerated, &incline,    &cradle,
+    &spring,     &work,   &orbits,     &gas,         &flow,       &fields,
+    &maxwell,    &optics, &relativity, &duality,     &schrodinger};
+inline const Guide* find(std::string_view path) {
     auto name = path.substr(path.find_last_of('/') + 1);
     for (auto guide : all)
         if (guide->binary == name)
             return guide;
     return nullptr;
+}
+inline const Guide* forTopic(std::string_view path, std::string_view id) {
+    if (id == "viscosity")
+        return &pipe;
+    if (id == "photoelectric")
+        return &photons;
+    if (id == "interference")
+        return &slits;
+    return find(path);
 }
 } // namespace majorana::study
