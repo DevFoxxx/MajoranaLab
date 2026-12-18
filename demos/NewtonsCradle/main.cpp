@@ -1,4 +1,6 @@
 #include "../GuideView.hpp"
+#include "../Plot.hpp"
+#include "core/dynamics/Cradle.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/NewtonsCradle/main.cpp
@@ -17,7 +19,7 @@
 //    Shift+1-5   — pull N balls from the right
 //    Space       — release / reset current pull
 //    R           — full reset
-//    E           — toggle energy loss (perfectly elastic vs 5% damping)
+//    E           — toggle energy loss (elastic vs e=0.95)
 //    F11         — fullscreen toggle
 //    Escape      — quit
 // =============================================================
@@ -33,29 +35,17 @@
 #include <algorithm>
 #include <string>
 
+namespace {
+
 static const float PI  = std::numbers::pi_v<float>;
 static const float G   = 9.81f;
 
 // ── Pendulum ball ─────────────────────────────────────────────
-struct Ball {
-    float angle   = 0.f;   // radians from vertical
-    float omega   = 0.f;   // angular velocity rad/s
-    float length  = 200.f; // pendulum length px (treated as metres for physics)
-    float radius  = 18.f;
-    float mass    = 1.f;   // kg
-
-    // pivot in screen coords
-    float pivot_x = 0.f;
-    float pivot_y = 0.f;
-
-    // derived
-    float x() const { return pivot_x + std::sin(angle) * length; }
-    float y() const { return pivot_y + std::cos(angle) * length; }
-    float speed() const { return std::abs(omega) * length; }
-    float ke()    const { return 0.5f * mass * speed() * speed(); }
-    float momentum() const { return mass * omega * length; }
-
-    // trail
+struct Ball : majorana::cradle::Bob {
+    float radius = 18.f;
+    float pivot_x = 0.f, pivot_y = 0.f;
+    float x() const { return pivot_x + 100 * length * std::sin(angle); }
+    float y() const { return pivot_y + 100 * length * std::cos(angle); }
     std::deque<sf::Vector2f> trail;
 };
 
@@ -81,13 +71,13 @@ void drawArrow(sf::RenderWindow& win,
 
 // ── HUD left panel ────────────────────────────────────────────
 void drawHUD(sf::RenderWindow& win, const sf::Font& font,
-             const std::vector<Ball>& balls, bool elastic,
-             int pulled_left, int pulled_right) {
+             const std::vector<Ball>& balls, double e,
+             int pulled_left, int pulled_right, int degrees, bool running) {
 
     sf::RectangleShape panel({310.f, 530.f});
-    panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(75,150,210));
-    panel.setOutlineThickness(2);
+    panel.setFillColor(ui::controlPanel);
+    panel.setOutlineColor(ui::border);
+    panel.setOutlineThickness(1);
     panel.setPosition(15, 15);
     win.draw(panel);
 
@@ -100,34 +90,39 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     };
     auto sep = [&](float y) {
         sf::RectangleShape s({270.f, 1.f});
-        s.setFillColor(sf::Color(60,60,80));
+        s.setFillColor(ui::border);
         s.setPosition(25, y);
         win.draw(s);
     };
 
     float x = 25.f, y = 22.f;
-    txt("MajoranaLab", x, y, sf::Color(100,200,255), 17); y += 28;
-    txt("Newton's Cradle", x, y, sf::Color(160,160,180), 13); y += 22;
+    txt("MajoranaLab", x, y, ui::accent, 17); y += 28;
+    txt("Newton's Cradle", x, y, ui::secondary, 13); y += 22;
     sep(y); y += 10;
 
     txt("CONFIGURATION", x, y, sf::Color(200,200,100), 12); y += 18;
-    txt("Balls  : 5", x, y, sf::Color(180,180,200)); y += 18;
+    std::ostringstream config;
+    config << std::fixed << std::setprecision(1) << "5 x " << balls[0].mass << " kg   L = "
+           << balls[0].length << " m   " << degrees << " deg";
+    txt(config.str(), x, y, sf::Color(180,180,200), 13); y += 18;
     std::ostringstream ss;
-    ss << "Mode   : " << (elastic ? "Perfectly elastic" : "Damped (5%)");
-    txt(ss.str(), x, y, elastic ? sf::Color(80,220,120) : sf::Color(255,140,60)); y += 18;
-    if (pulled_left > 0) {
+    ss << "Restitution e = " << std::fixed << std::setprecision(2) << e;
+    txt(ss.str(), x, y, e == 1 ? sf::Color(80,220,120) : sf::Color(255,140,60)); y += 18;
+    if (running) {
+        txt("Released from rest", x, y, ui::secondary); y += 18;
+    } else if (pulled_left > 0) {
         ss.str(""); ss << "Pulling : " << pulled_left << " ball(s) LEFT";
         txt(ss.str(), x, y, sf::Color(255,220,80)); y += 18;
     } else if (pulled_right > 0) {
         ss.str(""); ss << "Pulling : " << pulled_right << " ball(s) RIGHT";
         txt(ss.str(), x, y, sf::Color(255,180,100)); y += 18;
     } else {
-        txt("Ready — press 1-5 to pull", x, y, sf::Color(164,178,205)); y += 18;
+        txt("Ready — press 1-5 to pull", x, y, ui::secondary); y += 18;
     }
     sep(y); y += 10;
 
     // Per-ball state
-    txt("BALL STATE", x, y, sf::Color(200,200,100), 12); y += 18;
+    txt("SPEED [m/s]      p_x [kg m/s]", x, y, sf::Color(200,200,100), 12); y += 18;
     static const sf::Color ball_cols[] = {
         sf::Color(255,100,100), sf::Color(255,180,80),
         sf::Color(255,255,80),  sf::Color(100,220,100),
@@ -146,7 +141,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     // Totals
     float p_total = 0.f, ke_total = 0.f;
     for (auto& b : balls) { p_total += b.momentum(); ke_total += b.ke(); }
-    txt("CONSERVATION", x, y, sf::Color(200,200,100), 12); y += 18;
+    txt("HORIZONTAL MOMENTUM AND KE", x, y, sf::Color(200,200,100), 12); y += 18;
     ss.str(""); ss << "p_total = " << std::fixed << std::setprecision(3) << p_total << " kg*m/s";
     txt(ss.str(), x, y, sf::Color(200,220,255)); y += 18;
     ss.str(""); ss << "KE_total= " << std::fixed << std::setprecision(3) << ke_total << " J";
@@ -155,28 +150,30 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     // Controls
     auto hint = [&](const std::string& s, float yy) {
-        txt(s, x, yy, sf::Color(90,90,120), 11);
+        txt(s, x, yy, ui::secondary, 11);
     };
     hint("1-5        : pull N balls left",    y); y+=14;
     hint("Shift+1-5  : pull N balls right",   y); y+=14;
     hint("Space      : release / reset pull", y); y+=14;
     hint("R          : full reset",            y); y+=14;
-    hint("E          : toggle damping",        y); y+=14;
-    hint("F1 Guide   F11 Fullscreen",            y); y+=14;
-    hint("Esc        : quit",                  y);
+    hint("E : elastic / e=0.95   D/Shift+D : e +/-", y); y+=14;
+    hint("L, M (+Shift) : length, mass +/-", y); y+=14;
+    hint("Up / Down  : release angle +/- 5 deg", y); y+=14;
+    hint("F11   Fullscreen",            y); y+=14;
+
 }
 
 // ── Analytics right panel ─────────────────────────────────────
 void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
-                   const std::vector<Ball>& balls, bool elastic,
-                   double t_sim) {
+                   const std::vector<Ball>& balls, double e,
+                   double t_sim, double initialEnergy) {
     float pw = 470.f, ph = 480.f;
     float px = 15.f, py = 15.f;
 
     sf::RectangleShape bg({pw, ph});
-    bg.setFillColor(sf::Color(20,20,30,230));
-    bg.setOutlineColor(sf::Color(65,195,172));
-    bg.setOutlineThickness(2);
+    bg.setFillColor(ui::dataPanel);
+    bg.setOutlineColor(ui::border);
+    bg.setOutlineThickness(1);
     bg.setPosition(px, py);
     win.draw(bg);
 
@@ -199,12 +196,12 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 
     txt("PHYSICS ANALYTICS  --  Newton's Cradle", x, y, sf::Color(150,255,150), 16); y+=30;
 
-    txt("Conservation laws:", x, y, sf::Color(255,255,100), 14); y+=20;
+    txt("Instantaneous totals:", x, y, ui::gold, 14); y+=20;
 
     float p_total = 0.f, ke_total = 0.f;
     for (auto& b : balls) { p_total += b.momentum(); ke_total += b.ke(); }
 
-    ss << "  p = sum(m_i * v_i) = " << std::fixed << std::setprecision(4)
+    ss << "  p_x = sum(m_i * vx_i) = " << std::fixed << std::setprecision(4)
        << p_total << " kg*m/s";
     txt(ss.str(), x, y, sf::Color(200,220,255)); y+=16; ss.str("");
     ss << "  KE = sum(1/2*m_i*v_i^2) = " << std::fixed << std::setprecision(4)
@@ -212,15 +209,15 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     txt(ss.str(), x, y, sf::Color(255,200,100)); y+=16; ss.str("");
     sep(x, y); y+=12;
 
-    txt("Elastic collision rules (N balls):", x, y, sf::Color(255,255,100), 14); y+=20;
+    txt("Elastic limit, head-on pair at bottom:", x, y, ui::gold, 14); y+=20;
     txt("  For 2 identical masses (m1=m2=m):", x, y, sf::Color(200,200,200)); y+=16;
     txt("  v1_after = v2_before", x, y, sf::Color(200,200,200)); y+=16;
     txt("  v2_after = v1_before", x, y, sf::Color(200,200,200)); y+=16;
     txt("  -> velocities exchange completely", x, y, sf::Color(80,220,120)); y+=16;
     sep(x, y); y+=12;
 
-    txt("Pendulum period:", x, y, sf::Color(255,255,100), 14); y+=20;
-    float L_m = balls[0].length / 100.f; // px to m (assume 100px=1m)
+    txt("Small-angle period (approximate):", x, y, ui::gold, 14); y+=20;
+    float L_m = balls[0].length;
     float T = 2.f * PI * std::sqrt(L_m / G);
     ss << "  T = 2*pi*sqrt(L/g) = 2*pi*sqrt("
        << std::fixed << std::setprecision(2) << L_m
@@ -230,85 +227,31 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     txt(ss.str(), x, y, sf::Color(100,220,255)); y+=20; ss.str("");
     sep(x, y); y+=12;
 
-    txt("Mode: " + std::string(elastic ? "Perfectly elastic" : "Damped (5% energy loss/bounce)"),
-        x, y, elastic ? sf::Color(80,220,120) : sf::Color(255,140,60), 14); y+=20;
-    if (!elastic) {
-        txt("  KE_after = 0.95 * KE_before on each collision", x, y,
-            sf::Color(200,200,200)); y+=16;
-        txt("  Models air resistance + inelastic deformation", x, y,
-            sf::Color(180,180,180)); y+=16;
-    } else {
-        txt("  KE_before = KE_after (no energy loss)", x, y,
-            sf::Color(200,200,200)); y+=16;
-        txt("  Real cradles lose ~1-2% per swing to air+heat", x, y,
-            sf::Color(180,180,180)); y+=16;
-    }
+    double total = 0;
+    for (const auto& b : balls) total += b.energy(G);
+    ss << "E = K + sum(mgL(1-cos theta)) = " << total << " J";
+    txt(ss.str(), x, y, sf::Color(80,220,120)); y+=18; ss.str("");
+    ss << "E - E0 = " << std::scientific << (total - initialEnergy) << " J";
+    txt(ss.str(), x, y, sf::Color(200,200,200)); y+=18; ss.str("");
+    ss << "Pair impact law: relative speed ratio e = " << std::fixed << e;
+    txt(ss.str(), x, y, sf::Color(200,200,200)); y+=18; ss.str("");
+    txt("Pivot reactions change p_x during each swing.", x,y,sf::Color(180,180,200)); y+=16;
     sep(x, y); y+=12;
 
     ss << "Simulation time: " << std::fixed << std::setprecision(2) << t_sim << " s";
     txt(ss.str(), x, y, sf::Color(150,150,180));
 }
 
-// ── KE history graph ──────────────────────────────────────────
-void drawKEGraph(sf::RenderWindow& win, const sf::Font& font,
-                 const std::deque<float>& ke_hist, float ke_max) {
-    float gw = 260.f, gh = 90.f;
-    float gx = 120.f;
-    float gy = 535.f;
+} // namespace
 
-    sf::RectangleShape bg({gw, gh});
-    bg.setFillColor(sf::Color(15,15,25,220));
-    bg.setOutlineColor(sf::Color(80,80,100));
-    bg.setOutlineThickness(1);
-    bg.setPosition(gx, gy);
-    win.draw(bg);
-
-    sf::Text lbl("KE(t)  [J]", font, 10);
-    lbl.setFillColor(sf::Color(150,150,170));
-    lbl.setPosition(gx+4, gy+2);
-    win.draw(lbl);
-
-    if (ke_hist.size() < 2 || ke_max < 0.001f) return;
-    float pad = 10.f;
-    for (size_t i = 1; i < ke_hist.size(); ++i) {
-        float x0 = gx + pad + (float)(i-1) / ke_hist.size() * (gw - 2*pad);
-        float x1 = gx + pad + (float)(i)   / ke_hist.size() * (gw - 2*pad);
-        float y0 = gy + gh - pad - (ke_hist[i-1] / ke_max) * (gh - 2*pad);
-        float y1 = gy + gh - pad - (ke_hist[i]   / ke_max) * (gh - 2*pad);
-        float alpha = 80.f + 175.f * i / ke_hist.size();
-        sf::Vertex line[] = {
-            {{x0,y0}, sf::Color(255,200,80,(sf::Uint8)alpha)},
-            {{x1,y1}, sf::Color(255,200,80,(sf::Uint8)alpha)}
-        };
-        win.draw(line, 2, sf::Lines);
-    }
-}
-
-// =============================================================
-int main() {
-    const unsigned W = 1200, H = 760;
+int run_newtons_cradle_demo(sf::RenderWindow& window, std::string_view topic) {
+    const unsigned W = 1200;
     ui::Fullscreen fullscreenMode;
-    sf::RenderWindow window(sf::VideoMode(W, H),
-        "MajoranaLab -- Newton's Cradle",
-        sf::Style::Default);
-    window.setFramerateLimit(60);
-
     sf::Font font;
-    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
-        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
-            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
-                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
-                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
-                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
-                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    ui::loadFont(font);
 
-    bool elastic = true;
+    double e = 1, length = 2, mass = 1;
+    int degrees = 60;
 
     // ── Ball colours ──────────────────────────────────────────
     static const sf::Color ball_cols[] = {
@@ -320,9 +263,6 @@ int main() {
     // ── Build balls ───────────────────────────────────────────
     const int N = 5;
     const float BALL_R = 18.f;
-    const float ROPE_L = 200.f; // px  — treat 1 px = 1 cm → L = 2 m
-    const float DAMPING = 0.001f; // per-step angular damping (air resistance)
-
     auto initBalls = [&](std::vector<Ball>& balls) {
         balls.resize(N);
         float cx = (float)W / 2.f;
@@ -333,9 +273,9 @@ int main() {
             Ball& b = balls[i];
             b.angle  = 0.f;
             b.omega  = 0.f;
-            b.length = ROPE_L;
+            b.length = length;
             b.radius = BALL_R;
-            b.mass   = 1.f;
+            b.mass   = mass;
             b.pivot_x = cx + (i - (N-1)/2.f) * spacing;
             b.pivot_y = cy;
             b.trail.clear();
@@ -350,37 +290,34 @@ int main() {
     bool running = false;
     double t_sim = 0.0;
 
-    std::deque<float> ke_hist;
-    float ke_max = 0.1f;
-    float ke_initial = 0.f;
+    std::vector<sf::Vector2f> ke_hist;
+    double initialEnergy = 0;
 
     auto pull = [&](int n_left, int n_right) {
         initBalls(balls);
-        float pull_angle = 60.f * PI / 180.f;
+        double pull_angle = degrees * std::numbers::pi / 180;
         for (int i = 0; i < n_left;  ++i) balls[i].angle         = -pull_angle;
         for (int i = 0; i < n_right; ++i) balls[N-1-i].angle     =  pull_angle;
         pulled_left  = n_left;
         pulled_right = n_right;
         running = false; t_sim = 0.0;
-        ke_hist.clear(); ke_max = 0.1f;
-        // Compute initial KE (zero since held)
-        ke_initial = 0.f;
+        ke_hist.clear();
+        initialEnergy = 0;
+        for (const auto& ball : balls) initialEnergy += ball.energy(G);
     };
 
-    auto release = [&]() {
-        // Give initial velocity from pull angle (energy from PE)
-        float pull_angle = 60.f * PI / 180.f;
-        for (int i = 0; i < pulled_left; ++i)
-            balls[i].omega =  std::sqrt(2.f * G / ROPE_L * (1.f - std::cos(pull_angle)));
-        for (int i = 0; i < pulled_right; ++i)
-            balls[N-1-i].omega = -std::sqrt(2.f * G / ROPE_L * (1.f - std::cos(pull_angle)));
+    auto preset = [&](int index) {
+        degrees = index == 2 ? 15 : 60;
+        mass = 1; length = 2;
+        e = index == 1 ? 0.8 : 1;
+        pull(index == 1 ? 2 : 1, 0);
         running = true;
-        float ke = 0.f; for (auto& b : balls) ke += b.ke();
-        ke_initial = ke; ke_max = std::max(ke_max, ke);
     };
 
+    if (!topic.empty()) pull(1,0);
     bool showGuide = false;
     sf::Clock clock;
+    ui::Playback playback;
 
     while (window.isOpen()) {
         sf::Event ev;
@@ -392,24 +329,44 @@ int main() {
             }
             if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
                 continue;
-            if (ev.type == sf::Event::Closed) return 0;
+            if (ev.type == sf::Event::Closed) {
+                window.close();
+                return 0;
+            }
+            if (ev.type == sf::Event::KeyPressed && playback.handle(ev.key.code, preset)) continue;
             if (ev.type == sf::Event::KeyPressed) {
                 bool shift = ev.key.shift;
                 switch (ev.key.code) {
                     case sf::Keyboard::Escape: return 0;
                     case sf::Keyboard::R:
-                        initBalls(balls);
-                        pulled_left = pulled_right = 0;
-                        running = false; t_sim = 0.0;
-                        ke_hist.clear(); ke_max = 0.1f;
+                        e = 1; mass = 1; length = 2; degrees = 60;
+                        pull(0, 0);
                         break;
                     case sf::Keyboard::Space:
-                        if (!running && (pulled_left > 0 || pulled_right > 0))
-                            release();
-                        else { initBalls(balls); pulled_left = pulled_right = 0; running = false; t_sim=0; }
+                        if (!running) {
+                            if (!(pulled_left || pulled_right)) pull(1,0);
+                            running = true;
+                        }
+                        else pull(0, 0);
                         break;
                     case sf::Keyboard::E:
-                        elastic = !elastic;
+                        e = e == 1 ? 0.95 : 1;
+                        break;
+                    case sf::Keyboard::D:
+                        e = std::clamp(e + (shift ? -0.05 : 0.05), 0.5, 1.);
+                        break;
+                    case sf::Keyboard::L:
+                        length = std::clamp(length + (shift ? -0.1 : 0.1), 0.5, 2.4);
+                        pull(pulled_left, pulled_right);
+                        break;
+                    case sf::Keyboard::M:
+                        mass = std::clamp(mass + (shift ? -0.1 : 0.1), 0.1, 5.);
+                        pull(pulled_left, pulled_right);
+                        break;
+                    case sf::Keyboard::Up:
+                    case sf::Keyboard::Down:
+                        degrees = std::clamp(degrees + (ev.key.code == sf::Keyboard::Up ? 5 : -5), 5, 65);
+                        pull(pulled_left, pulled_right);
                         break;
                     case sf::Keyboard::Num1: case sf::Keyboard::Numpad1:
                         pull(shift?0:1, shift?1:0); break;
@@ -434,62 +391,22 @@ int main() {
         }
 
 
-        float dt = clock.restart().asSeconds();
-        dt = std::min(dt, 0.05f);
-
-        // ── Physics ───────────────────────────────────────────
-        if (running) {
-            // Sub-step for accuracy
-            const int SUB = 8;
-            float sdt = dt / SUB;
-            for (int s = 0; s < SUB; ++s) {
-                // Pendulum ODE: omega' = -(g/L)*sin(theta) - damping*omega
-                for (auto& b : balls) {
-                    float alpha = -(G / b.length) * std::sin(b.angle) - DAMPING * b.omega;
-                    b.omega += alpha * sdt;
-                    b.angle += b.omega * sdt;
-                }
-
-                // Collision detection between adjacent balls at rest position
-                // Simple model: when ball i and i+1 are both near angle=0 and heading toward each other,
-                // exchange momenta for elastic case
-                for (int i = 0; i < N-1; ++i) {
-                    Ball& a = balls[i];
-                    Ball& b = balls[i+1];
-
-                    // Contact distance: sum of radii in angle space
-                    float ax = a.pivot_x + std::sin(a.angle) * a.length;
-                    float bx = b.pivot_x + std::sin(b.angle) * b.length;
-                    float ay = a.pivot_y + std::cos(a.angle) * a.length;
-                    float by = b.pivot_y + std::cos(b.angle) * b.length;
-
-                    float dx = bx - ax, dy = by - ay;
-                    float dist = std::sqrt(dx*dx + dy*dy);
-
-                    if (dist < a.radius + b.radius) {
-                        // Overlap: resolve by computing normal impulse
-                        // 1D elastic collision along x (balls are nearly horizontal at contact)
-                        // For equal masses: velocities swap
-                        float va = a.omega * a.length; // tangential speed
-                        float vb = b.omega * b.length;
-
-                        if (va > vb) { // approaching
-                            float va_new = vb;
-                            float vb_new = va;
-                            if (!elastic) {
-                                float e = 0.95f; // coefficient of restitution
-                                va_new = ((a.mass - e*b.mass)*va + (1+e)*b.mass*vb) / (a.mass+b.mass);
-                                vb_new = ((b.mass - e*a.mass)*vb + (1+e)*a.mass*va) / (a.mass+b.mass);
-                            }
-                            a.omega = va_new / a.length;
-                            b.omega = vb_new / b.length;
-
-                            // Separate slightly
-                            float overlap = (a.radius + b.radius) - dist;
-                            a.angle -= std::asin(overlap * 0.5f / a.length);
-                            b.angle += std::asin(overlap * 0.5f / b.length);
-                        }
-                    }
+        if (playback.stepping) {
+            if (!running && !(pulled_left || pulled_right)) pull(1,0);
+            running = true;
+        }
+        const double dt = playback.tick(clock);
+        if (running && dt > 0) {
+            // Velocity Verlet, with repeated adjacent passes for simultaneous contacts.
+            const int count = static_cast<int>(std::ceil(dt * 1000));
+            for (int step = 0; step < count; ++step) {
+                for (auto& ball : balls)
+                    majorana::cradle::advance(ball, G, dt / count);
+                for (int pass = 0; pass < N * N; ++pass) {
+                    bool contact = false;
+                    for (int i = 0; i + 1 < N; ++i)
+                        contact |= majorana::cradle::collide(balls[i], balls[i+1], e);
+                    if (!contact) break;
                 }
             }
             t_sim += dt;
@@ -501,13 +418,12 @@ int main() {
             }
 
             float ke = 0.f; for (auto& b : balls) ke += b.ke();
-            ke_hist.push_back(ke);
-            if (ke_hist.size() > 300) ke_hist.pop_front();
-            ke_max = std::max(ke_max, ke);
+            ke_hist.emplace_back(t_sim, ke);
+            if (ke_hist.size() > 300) ke_hist.erase(ke_hist.begin());
         }
 
         // ── Draw ──────────────────────────────────────────────
-        window.clear(sf::Color(10, 10, 18));
+        window.clear(ui::background);
         ui::Layout layout(window, {280, 70, 640, 440}, {340, 560}, {500, 655});
 
         // Ceiling bar
@@ -548,7 +464,7 @@ int main() {
             sf::CircleShape circ(b.radius);
             circ.setOrigin(b.radius, b.radius);
             circ.setPosition(b.x(), b.y());
-            float speed_norm = std::min(b.speed() / 5.f, 1.f);
+            float speed_norm = std::min(b.speed() / 5., 1.);
             sf::Color base = ball_cols[i];
             sf::Color bright = sf::Color(
                 std::min(255,(int)(base.r + speed_norm*60)),
@@ -565,7 +481,7 @@ int main() {
                 float vx = b.omega * b.length * std::cos(b.angle);
                 float vy = -b.omega * b.length * std::sin(b.angle);
                 drawArrow(window, {b.x(), b.y()},
-                          {vx * 0.3f, vy * 0.3f},
+                          {vx * 16.f, vy * 16.f},
                           sf::Color(255,255,255,180));
             }
 
@@ -598,18 +514,19 @@ int main() {
             bar.setPosition(cx - bw/2.f, by);
             window.draw(bar);
 
-            sf::Text plbl("p", font, 10);
+            sf::Text plbl("px", font, 10);
             plbl.setFillColor(sf::Color(150,150,200));
             plbl.setPosition(cx - bw/2.f - 18, by);
             window.draw(plbl);
         }
 
         layout.showControls();
-        drawHUD(window, font, balls, elastic, pulled_left, pulled_right);
+        drawHUD(window, font, balls, e, pulled_left, pulled_right, degrees, running);
         layout.showDetails();
-        drawAnalytics(window, font, balls, elastic, t_sim);
+        drawAnalytics(window, font, balls, e, t_sim, initialEnergy);
 
-        drawKEGraph(window, font, ke_hist, ke_max);
+        ui::plot(window,font,{15,505,470,140},"Kinetic energy","s","J",{{ke_hist,ui::gold}});
+        playback.bar(window, font, !topic.empty());
         window.display();
     }
     return 0;

@@ -29,6 +29,8 @@
 #include <vector>
 #include <deque>
 
+namespace {
+
 using namespace majorana;
 
 // ── Screen center as world origin ────────────────────────────
@@ -113,13 +115,12 @@ void drawArrow(sf::RenderWindow& win, const Camera& cam,
 // ── HUD ───────────────────────────────────────────────────────
 void drawHUD(sf::RenderWindow& win, const sf::Font& font,
              float R, float omega, float theta,
-             float speed, float an, float T, float f,
-             bool paused) {
+             float speed, float an, float T, float f) {
 
     sf::RectangleShape panel({260.f, 310.f});
-    panel.setFillColor(sf::Color(15, 15, 25, 220));
-    panel.setOutlineColor(sf::Color(75, 150, 210));
-    panel.setOutlineThickness(2);
+    panel.setFillColor(ui::controlPanel);
+    panel.setOutlineColor(ui::border);
+    panel.setOutlineThickness(1);
     panel.setPosition(15, 15);
     win.draw(panel);
 
@@ -134,11 +135,11 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     std::ostringstream ss;
     float y = 25;
 
-    line("MajoranaLab", "", y, sf::Color(100, 200, 255)); y += 30;
-    line("Uniform Circular Motion", "", y, sf::Color(160,160,180)); y += 22;
+    line("MajoranaLab", "", y, ui::accent); y += 30;
+    line("Uniform Circular Motion", "", y, ui::secondary); y += 22;
 
     sf::RectangleShape sep({220, 1});
-    sep.setFillColor(sf::Color(60,60,80));
+    sep.setFillColor(ui::border);
     sep.setPosition(25, y); win.draw(sep); y += 10;
 
     ss << std::fixed << std::setprecision(1) << R << " m";
@@ -169,35 +170,30 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     auto hint = [&](const std::string& s, float yy) {
         sf::Text t(ui::utf8(s), font, 11);
-        t.setFillColor(sf::Color(100,100,120));
+        t.setFillColor(ui::secondary);
         t.setPosition(25, yy);
         win.draw(t);
     };
     hint("Up/Down: radius   Left/Right: omega", y); y += 14;
     hint("Space: pause   R: reset", y); y += 14; 
-    hint("F1 Guide   F11 Fullscreen", y); y += 14;
-    hint("Esc: quit", y);
+    hint("F11   Fullscreen", y); y += 14;
 
-    if (paused) {
-        sf::Text p("  PAUSED  ", font, 18);
-        p.setFillColor(sf::Color(255,200,50));
-        p.setPosition(25, y + 20);
-        win.draw(p);
-    }
+
+
 }
 
 // ── Analytics panel ───────────────────────────────────────────
 void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    float R, float omega, float speed, float an,
-                   float T, float f, float theta) {
+                   float T, float f) {
     float pw = 520.f, ph = 420.f;
     float px = 15.f;
     float py = 15;
 
     sf::RectangleShape bg({pw, ph});
-    bg.setFillColor(sf::Color(20, 20, 30, 230));
-    bg.setOutlineColor(sf::Color(65, 195, 172));
-    bg.setOutlineThickness(2);
+    bg.setFillColor(ui::dataPanel);
+    bg.setOutlineColor(ui::border);
+    bg.setOutlineThickness(1);
     bg.setPosition(px, py);
     win.draw(bg);
 
@@ -212,9 +208,9 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     float x = px + 15, y = py + 15;
     std::ostringstream ss;
 
-    rline("PHYSICS ANALYTICS - MCU", x, y, sf::Color(150,255,150), 18); y += 35;
+    rline("PHYSICS ANALYTICS - UCM", x, y, sf::Color(150,255,150), 18); y += 35;
 
-    rline("Kinematic Equations:", x, y, sf::Color(255,255,100), 15); y += 22;
+    rline("Kinematic Equations:", x, y, ui::gold, 15); y += 22;
     rline("Position: r(t) = [R*cos(wt + f0), R*sin(wt + f0)]", x+10, y, sf::Color(200,200,200)); y += 18;
     rline("Angular Vel: w = d(theta)/dt = 2*pi / T", x+10, y, sf::Color(200,200,200)); y += 18;
     rline("Linear Vel:  v = w * R  (Tangent)", x+10, y, sf::Color(200,200,200)); y += 18;
@@ -224,7 +220,7 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     sep.setFillColor(sf::Color(80,80,80));
     sep.setPosition(x, y); win.draw(sep); y += 12;
 
-    rline("Live Calculations:", x, y, sf::Color(255,255,100), 15); y += 22;
+    rline("Live Calculations:", x, y, ui::gold, 15); y += 22;
 
     ss << "Linear Speed: v = w*R = " << std::fixed << std::setprecision(2) 
        << omega << " * " << std::setprecision(1) << R << " = " 
@@ -245,38 +241,20 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 
     sep.setPosition(x, y); win.draw(sep); y += 12;
 
-    rline("Vector Visualizer:", x, y, sf::Color(255,255,100), 15); y += 22;
+    rline("Vectors (independent scales):", x, y, ui::gold, 15); y += 22;
     rline("v  (Green) : Tangent vector, perpendicular to Radius", x+10, y, sf::Color(80,220,120)); y += 18;
     rline("ac (Red)   : Centripetal vector, points to (0,0)", x+10, y, sf::Color(255,120,80));
 }
 
 
 // ═════════════════════════════════════════════════════════════
-int main() {
+} // namespace
+
+int run_ucm_demo(sf::RenderWindow& window, std::string_view topic) {
     const unsigned W = 1200, H = 700;
     ui::Fullscreen fullscreenMode;
-    sf::RenderWindow window(
-        sf::VideoMode(W, H),
-        "MajoranaLab — Uniform Circular Motion",
-        sf::Style::Default
-    );
-    window.setFramerateLimit(60);
-
-
     sf::Font font;
-    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
-        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
-            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
-                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
-                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
-                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
-                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    ui::loadFont(font);
 
     Camera cam; 
     cam.cx = W / 2.0f;
@@ -288,7 +266,8 @@ int main() {
     float omega = 1.0f;    // rad/s
     float theta = 0.0f;    // current angle
 
-    bool paused = false;
+    ui::Playback playback;
+    bool& paused = playback.paused;
 
     // Trail: store last N positions
     std::deque<sf::Vector2f> trail;
@@ -296,6 +275,13 @@ int main() {
 
     bool showGuide = false;
     sf::Clock clock;
+
+    auto preset = [&](int index) {
+        R = index == 1 ? 60.f : 30.f;
+        omega = index == 2 ? 2.f : 1.f;
+        theta = 0;
+        trail.clear();
+    };
 
     while (window.isOpen()) {
         sf::Event ev;
@@ -307,7 +293,11 @@ int main() {
             }
             if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
                 continue;
-            if (ev.type == sf::Event::Closed) return 0;
+            if (ev.type == sf::Event::Closed) {
+                window.close();
+                return 0;
+            }
+            if (ev.type == sf::Event::KeyPressed && playback.handle(ev.key.code, preset)) continue;
 
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
@@ -346,10 +336,9 @@ int main() {
         }
 
 
-        float dt = clock.restart().asSeconds();
-        dt = std::min(dt, 0.05f);
+        float dt = playback.tick(clock);
 
-        if (!paused) {
+        if (dt > 0) {
             theta += omega * dt;
             if (theta > 2.0f * std::numbers::pi_v<float>)
                 theta -= 2.0f * std::numbers::pi_v<float>;
@@ -373,11 +362,11 @@ int main() {
         float f = ucm::frequency(omega);
 
         // Update trail
-        trail.push_back(cam.toScreen(px, py));
+        if (dt > 0) trail.push_back(cam.toScreen(px, py));
         if (trail.size() > TRAIL_MAX) trail.pop_front();
 
         // ── Draw ─────────────────────────────────────────────
-        window.clear(sf::Color(10, 10, 18));
+        window.clear(ui::background);
         ui::Layout layout(window, {250, 0, 700, 700}, {290, 400}, {550, 450});
 
         drawGrid(window, cam, W, H, 10.0f);
@@ -408,12 +397,12 @@ int main() {
         window.draw(rline, 2, sf::Lines);
 
         // Velocity vector (green) — scaled for visibility
-        float v_scale = 0.3f;
+        float v_scale = std::min(.45f,55.f/speed);
         drawArrow(window, cam, px, py, vx, vy,
                   sf::Color(80, 220, 120), v_scale);
 
         // Centripetal acceleration vector (red) — scaled
-        float a_scale = 0.15f;
+        float a_scale = std::min(.45f,55.f/an);
         drawArrow(window, cam, px, py, ax, ay,
                   sf::Color(255, 100, 80), a_scale);
 
@@ -427,10 +416,11 @@ int main() {
         window.draw(ball);
 
         layout.showControls();
-        drawHUD(window, font, R, omega, theta, speed, an, T, f, paused);
+        drawHUD(window, font, R, omega, theta, speed, an, T, f);
         layout.showDetails();
-        drawAnalytics(window, font, R, omega, speed, an, T, f, theta);
+        drawAnalytics(window, font, R, omega, speed, an, T, f);
 
+        playback.bar(window, font, !topic.empty());
         window.display();
     }
 

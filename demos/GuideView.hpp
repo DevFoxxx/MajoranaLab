@@ -1,11 +1,12 @@
 #pragma once
 #include "../handbook/StudyGuide.hpp"
 #include "Layout.hpp"
+#include "Playback.hpp"
 #include <sstream>
 
 namespace ui {
-inline void drawGuide(sf::RenderWindow &window, const sf::Font &font,
-                      const majorana::study::Guide &guide) {
+inline void drawGuide(sf::RenderWindow& window, const sf::Font& font,
+                      const majorana::study::Guide& guide) {
     const sf::Color mint(78, 225, 199), gold(255, 190, 92), muted(178, 199, 223);
     const auto size = window.getSize();
     const float width = std::clamp(760.f * size.x / std::max(1u, size.y), 620.f, 1100.f);
@@ -36,19 +37,20 @@ inline void drawGuide(sf::RenderWindow &window, const sf::Font &font,
     };
     label(36, 24, "MAJORANALAB   /   FIELD NOTES", 15, mint);
     label(width - 225, 24, "F1   Back to demo", 16, gold);
-    label(36, 58, guide.title, 30, sf::Color::White);
+    fittedText(window, font, std::string(guide.title), 36, 58, width - 72, 30, sf::Color::White);
     float y = 118;
-    for (auto &row : guide.parameters) {
+    for (auto& row : guide.parameters) {
         sf::RectangleShape bg({width - 72, 40});
         bg.setPosition(36, y);
         bg.setFillColor({25, 41, 66});
         window.draw(bg);
         label(48, y + 8, row.symbol, 17, mint);
-        label(155, y + 8, row.meaning, 17, sf::Color::White);
+        fittedText(window, font, std::string(row.meaning), 155, y + 8, width - 342, 17,
+                   sf::Color::White);
         label(width - 175, y + 8, row.unit, 17, muted);
         y += 44;
     }
-    label(36, y + 20, guide.equation, 20, gold);
+    fittedText(window, font, std::string(guide.equation), 36, y + 20, width - 72, 20, gold);
     y = paragraph(y + 62, guide.explanation);
     label(36, y + 22, "TRY IT", 17, mint);
     paragraph(y + 55, guide.experiment);

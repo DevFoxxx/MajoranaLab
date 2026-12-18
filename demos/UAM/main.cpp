@@ -31,10 +31,12 @@
 #include <vector>
 #include <array>
 
+namespace {
+
 using namespace majorana;
 
 // ── Gravity presets ───────────────────────────────────────────
-struct GPreset { const char* name; float g; sf::Color color; };
+struct GPreset { const char* name; double g; sf::Color color; };
 static const std::array<GPreset,7> PRESETS = {{
     { "Moon",    1.62f,   sf::Color(180,180,200) },
     { "Mars",    3.71f,   sf::Color(255,120,80)  },
@@ -42,19 +44,26 @@ static const std::array<GPreset,7> PRESETS = {{
     { "Jupiter", 24.79f,  sf::Color(255,200,80)  },
     { "Saturn",  10.44f,  sf::Color(200,160,100) },
     { "Sun",     274.0f,  sf::Color(255,240,100) },
-    { "Neutron", 1.0e12f, sf::Color(100,220,255) },
+    { "Extreme", 1.0e12, sf::Color(100,220,255) },
 }};
+
+std::string value(double x, int digits=2) {
+    std::ostringstream result;
+    result << (std::abs(x)>=1e5 || (x!=0 && std::abs(x)<.01) ? std::scientific : std::fixed)
+           << std::setprecision(digits) << x;
+    return result.str();
+}
 
 // ── Body ──────────────────────────────────────────────────────
 struct Body {
-    float g      = 9.81f;
+    double g     = 9.81f;
     float v0     = 0.0f;
     float y      = 0.0f;
     float vy     = 0.0f;
-    float time   = 0.0f;
+    double time   = 0.0f;
     float finalY = 0.0f;
-    float finalT = 0.0f;
-    float finalV = 0.0f;
+    double finalT = 0.0f;
+    double finalV = 0.0f;
     bool  active  = true;
     bool  landed  = false;
     sf::Color color;
@@ -77,26 +86,23 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
              bool launched, bool waitingPreset) {
 
     sf::RectangleShape panel({310.f, 460.f});
-    panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(75,150,210));
-    panel.setOutlineThickness(2);
+    panel.setFillColor(ui::controlPanel);
+    panel.setOutlineColor(ui::border);
+    panel.setOutlineThickness(1);
     panel.setPosition(15,15);
     win.draw(panel);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz=14) {
-        sf::Text t(ui::utf8(s), font, sz);
-        t.setFillColor(col);
-        t.setPosition(x,y);
-        win.draw(t);
+        ui::fittedText(win,font,s,x,y,315-x,sz,col);
     };
 
     float x=25, y=22;
-    txt("MajoranaLab", x, y, sf::Color(100,200,255), 17); y+=28;
-    txt("Free Fall / UAM Comparator", x, y, sf::Color(160,160,180), 13); y+=22;
+    txt("MajoranaLab", x, y, ui::accent, 17); y+=28;
+    txt("Free Fall / UAM Comparator", x, y, ui::secondary, 13); y+=22;
 
     sf::RectangleShape sep({270,1});
-    sep.setFillColor(sf::Color(60,60,80));
+    sep.setFillColor(ui::border);
     sep.setPosition(x,y); win.draw(sep); y+=10;
 
     for (int i=0; i<4; ++i) {
@@ -110,17 +116,17 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         txt(ss.str(), x, y, hdr, 14);
 
         ss.str("");
-        ss << "  g=" << std::fixed << std::setprecision(2) << b.g
-           << "  v0=" << std::setprecision(1) << b.v0 << " m/s";
+        ss << "  g=" << value(b.g)
+           << "  v0=" << value(b.v0,1) << " m/s";
         txt(ss.str(), x+30, y, b.color, 13); y+=18;
 
         if (launched) {
             ss.str("");
             if (b.landed) {
                 ss << "  LANDED  t=" << std::fixed << std::setprecision(2)
-                   << b.finalT << "s  y=" << std::setprecision(1)
+                   << value(b.finalT) << "s  y=" << std::setprecision(1)
                    << b.finalY << "m  v=" << std::setprecision(1)
-                   << b.finalV << "m/s";
+                   << value(b.finalV,1) << "m/s";
                 txt(ss.str(), x, y, sf::Color(255,180,80), 11); y+=14;
             } else if (b.active) {
                 float vy_now = b.v0 + b.g * b.time;
@@ -135,7 +141,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 
     sep.setPosition(x,y); win.draw(sep); y+=10;
 
-    auto hint = [&](const std::string& s, float yy, sf::Color c=sf::Color(164,178,205)) {
+    auto hint = [&](const std::string& s, float yy, sf::Color c=ui::secondary) {
         txt(s, x, yy, c, 11);
     };
     hint("1-4: select slot", y); y+=14;
@@ -143,7 +149,7 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     hint("V/Shift+V: v0 +/-1 m/s", y); y+=14;
     hint("Space: launch / reset", y); y+=14;
     hint("R: reset selected to Earth", y); y+=14;
-    hint("F1 Guide   F11 Fullscreen   Esc Quit", y); y+=18;
+    hint("F11   Fullscreen", y); y+=18;
 
     if (waitingPreset)
         hint("Press 1-7 for preset...", y, sf::Color(255,220,50));
@@ -158,25 +164,22 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     float px=15.f, py=15;
 
     sf::RectangleShape bg({pw,ph});
-    bg.setFillColor(sf::Color(20,20,30,225));
-    bg.setOutlineColor(sf::Color(65,195,172));
-    bg.setOutlineThickness(2);
+    bg.setFillColor(ui::dataPanel);
+    bg.setOutlineColor(ui::border);
+    bg.setOutlineThickness(1);
     bg.setPosition(px,py);
     win.draw(bg);
 
     auto txt = [&](const std::string& s, float x, float y,
                    sf::Color col, int sz=13) {
-        sf::Text t(ui::utf8(s), font, sz);
-        t.setFillColor(col);
-        t.setPosition(x,y);
-        win.draw(t);
+        ui::fittedText(win,font,s,x,y,px+pw-x-8,sz,col);
     };
 
     float x=px+15, y=py+15;
     std::ostringstream ss;
 
     txt("PHYSICS ANALYTICS — UAM / Free Fall", x, y, sf::Color(150,255,150), 16); y+=30;
-    txt("Equations of motion (downward y):", x, y, sf::Color(255,255,100), 14); y+=20;
+    txt("Equations of motion (downward y):", x, y, ui::gold, 14); y+=20;
     txt("v(t) = v0 + g*t", x+10, y, sf::Color(200,200,200)); y+=16;
     txt("y(t) = v0*t + 1/2 * g * t^2", x+10, y, sf::Color(200,200,200)); y+=16;
     txt("v^2  = v0^2 + 2*g*y", x+10, y, sf::Color(200,200,200)); y+=22;
@@ -185,24 +188,24 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     sep.setFillColor(sf::Color(80,80,80));
     sep.setPosition(x,y); win.draw(sep); y+=10;
 
-    txt("Values (persist after landing):", x, y, sf::Color(255,255,100), 14); y+=18;
+    txt("Values (persist after landing):", x, y, ui::gold, 14); y+=18;
 
     if (!launched) {
-        txt("  -- launch to see values --", x+10, y, sf::Color(100,100,120)); 
+        txt("  -- launch to see values --", x+10, y, ui::secondary);
         return;
     }
 
     for (int i=0; i<4; ++i) {
         const auto& b = bodies[i];
-        float t_show  = b.landed ? b.finalT : b.time;
+        double t_show  = b.landed ? b.finalT : b.time;
         float vy_show = b.landed ? b.finalV : (b.v0 + b.g * b.time);
         float y_show  = b.landed ? b.finalY : b.y;
 
         ss.str("");
-        ss << "[" << (i+1) << "] g=" << std::fixed << std::setprecision(2) << b.g
-           << "  t=" << std::setprecision(2) << t_show
-           << "s  y=" << std::setprecision(1) << y_show
-           << "m  v=" << std::setprecision(1) << vy_show << "m/s";
+        ss << "[" << (i+1) << "] g=" << value(b.g)
+           << "  t=" << value(t_show)
+           << "s  y=" << value(y_show,1)
+           << "m  v=" << value(vy_show,1) << "m/s";
         if (b.landed) ss << " [LANDED]";
         txt(ss.str(), x+10, y, b.color, 12); y+=16;
     }
@@ -216,33 +219,30 @@ void drawGravityLegend(sf::RenderWindow& win, const sf::Font& font,
     float pw=310.f, ph=200.f;
 
     sf::RectangleShape bg({pw,ph});
-    bg.setFillColor(sf::Color(15,15,25,230));
-    bg.setOutlineColor(waitingPreset ? sf::Color(255,220,50) : sf::Color(75,150,210));
-    bg.setOutlineThickness(2);
+    bg.setFillColor(ui::controlPanel);
+    bg.setOutlineColor(waitingPreset ? sf::Color(255,220,50) : ui::border);
+    bg.setOutlineThickness(1);
     bg.setPosition(lx,ly);
     win.draw(bg);
 
     auto ltxt = [&](const std::string& s, float x, float y,
                     sf::Color col, int sz=12) {
-        sf::Text t(ui::utf8(s), font, sz);
-        t.setFillColor(col);
-        t.setPosition(x,y);
-        win.draw(t);
+        ui::fittedText(win,font,s,x,y,lx+300-x,sz,col);
     };
 
     std::string title = waitingPreset
         ? "SELECT PRESET (press 1-7):"
-        : "GRAVITY REFERENCE  [L to apply]";
+        : "GRAVITY  /  L selects   (7 idealized)";
     ltxt(title, lx+10, ly+6, waitingPreset ? sf::Color(255,220,50) : sf::Color(150,200,255), 12);
 
-    float curG = bodies[selected].g;
+    double curG = bodies[selected].g;
 
     for (int i=0; i<7; ++i) {
         const auto& p = PRESETS[i];
         bool match = (std::abs(curG - p.g) < 0.01f);
         std::ostringstream ss;
         ss << "[" << (i+1) << "] " << std::left << std::setw(8) << p.name
-           << ": " << std::fixed << std::setprecision(2) << p.g << " m/s2";
+           << ": " << value(p.g) << " m/s2";
         if (match) ss << " ◄";
         sf::Color col = waitingPreset
             ? sf::Color(p.color.r, p.color.g, p.color.b, 255)
@@ -254,33 +254,13 @@ void drawGravityLegend(sf::RenderWindow& win, const sf::Font& font,
 // ─────────────────────────────────────────────────────────────
 const float GROUND_Y = 130.0f;
 
-int main() {
-    const unsigned W=1200, H=760;
+} // namespace
+
+int run_uam_demo(sf::RenderWindow& window, std::string_view topic) {
+    const unsigned W=1200;
     ui::Fullscreen fullscreenMode;
-    sf::RenderWindow window(sf::VideoMode(W,H),
-        "MajoranaLab — Free Fall / UAM",
-        sf::Style::Default);
-    window.setFramerateLimit(60);
-
     sf::Font font;
-    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
-        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
-            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
-                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
-                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
-                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
-                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Camera cam;
-    cam.offsetX = W / 2.0f;
-    cam.offsetY = 80.0f;
-    cam.scale   = 5.0f;
+    ui::loadFont(font);
 
     float scale = 5.0f;
     float topY  = 80.0f;
@@ -319,6 +299,7 @@ int main() {
     bool waitingPreset = false;
 
     bool showGuide = false;
+    ui::Playback playback;
     sf::Clock clock;
 
     auto resetAll = [&]() {
@@ -332,6 +313,16 @@ int main() {
         clock.restart();
     };
 
+    auto preset = [&](int index) {
+        for(int i=0;i<4;++i){
+            bodies[i].g = index == 1 ? 9.81f : PRESETS[i].g;
+            bodies[i].v0 = index == 0 ? 0.f : index == 1 ? i*10.f : 15.f;
+        }
+        waitingPreset=false;
+        resetAll();
+        launched=true;
+    };
+
     while (window.isOpen()) {
         sf::Event ev;
         while (window.pollEvent(ev)) {
@@ -342,12 +333,16 @@ int main() {
             }
             if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
                 continue;
-            if (ev.type == sf::Event::Closed) return 0;
+            if (ev.type == sf::Event::Closed) {
+                window.close();
+                return 0;
+            }
+            if (ev.type == sf::Event::KeyPressed && playback.handle(ev.key.code, preset)) continue;
             if (ev.type == sf::Event::KeyPressed) {
                 auto& sel = bodies[selected];
 
                 // Preset selection mode
-                if (waitingPreset) {
+                if (waitingPreset && ev.key.code != sf::Keyboard::Escape) {
                     int idx = -1;
                     if (ev.key.code == sf::Keyboard::Num1) idx=0;
                     else if (ev.key.code == sf::Keyboard::Num2) idx=1;
@@ -373,8 +368,8 @@ int main() {
 
                     case sf::Keyboard::G:
                         if (!launched) {
-                            if (ev.key.shift) sel.g = std::max(sel.g-0.1f, 0.1f);
-                            else              sel.g = std::min(sel.g+0.1f, 1e12f);
+                            if (ev.key.shift) sel.g = std::max(sel.g-0.1, 0.1);
+                            else              sel.g = std::min(sel.g+0.1, 1e12);
                         } break;
 
                     case sf::Keyboard::V:
@@ -401,7 +396,7 @@ int main() {
                         break;
 
                     case sf::Keyboard::R:
-                        if (!launched) { sel.g=9.81f; sel.v0=0.0f; }
+                        sel.g=9.81f; sel.v0=0.0f; resetAll();
                         break;
 
                     case sf::Keyboard::F11:
@@ -418,19 +413,20 @@ int main() {
         }
 
 
-        float dt = clock.restart().asSeconds();
-        dt = std::min(dt, 0.05f);
+        if (playback.stepping) launched = true;
+        float dt = playback.tick(clock);
 
-        if (launched) {
+        if (launched && dt > 0) {
             for (int i=0; i<4; ++i) {
                 auto& b = bodies[i];
                 if (!b.active) continue;
-                b.time += dt;
-                b.vy   += b.g * dt;
-                b.y    += b.vy * dt;
+                const double hit = majorana::uam::fallTime(GROUND_Y, b.v0, b.g);
+                b.time = std::min(b.time + dt, hit);
+                b.vy = b.v0 + b.g * b.time;
+                b.y = b.time * (b.v0 + 0.5 * b.g * b.time);
                 b.trail.push_back(cams[i].toScreen(0, b.y));
                 if (b.trail.size() > 600) b.trail.erase(b.trail.begin());
-                if (b.y >= GROUND_Y) {
+                if (b.time >= hit) {
                     b.y      = GROUND_Y;
                     b.active = false;
                     b.landed = true;
@@ -442,7 +438,7 @@ int main() {
         }
 
         // ── Draw ─────────────────────────────────────────────
-        window.clear(sf::Color(10,10,18));
+        window.clear(ui::background);
         ui::Layout layout(window, {300, 0, 450, 760}, {340, 760}, {490, 420});
 
         // Ground line (full width)
@@ -482,7 +478,7 @@ int main() {
 
             // g label above start
             std::ostringstream ss;
-            ss << "g=" << std::fixed << std::setprecision(2) << bodies[i].g;
+            ss << "g=" << value(bodies[i].g,1);
             sf::Text gt(ss.str(), font, 12);
             gt.setFillColor(bodies[i].color);
             gt.setOrigin(gt.getLocalBounds().width/2, 0);
@@ -537,6 +533,7 @@ int main() {
         layout.showDetails();
         drawAnalytics(window, font, bodies, launched);
 
+        playback.bar(window, font, !topic.empty());
         window.display();
     }
     return 0;

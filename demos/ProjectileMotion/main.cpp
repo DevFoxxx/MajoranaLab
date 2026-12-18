@@ -1,4 +1,5 @@
 #include "../GuideView.hpp"
+#include "../Plot.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/ProjectileMotion/main.cpp
@@ -22,6 +23,8 @@
 #include <sstream>
 #include <iomanip>
 #include <vector>
+
+namespace {
 
 // ── World-to-screen coordinate transform ─────────────────────
 // World origin is bottom-left, y points up.
@@ -73,7 +76,7 @@ void drawLabels(sf::RenderWindow& win, const sf::Font& font,
         t.setCharacterSize(11);
         t.setFillColor(sf::Color(120, 120, 140));
         std::ostringstream ss;
-        ss << std::fixed << std::setprecision(step < 1.f ? 1 : 0) << x << "m";
+        ss << std::fixed << std::setprecision(std::max(0, int(std::round(-std::log10(step))))) << x << "m";
         t.setString(ss.str());
         auto pos = cam.toScreen(x, 0);
         t.setPosition(pos.x - 10, pos.y + 4);
@@ -85,7 +88,7 @@ void drawLabels(sf::RenderWindow& win, const sf::Font& font,
         t.setCharacterSize(11);
         t.setFillColor(sf::Color(120, 120, 140));
         std::ostringstream ss;
-        ss << std::fixed << std::setprecision(step < 1.f ? 1 : 0) << y << "m";
+        ss << std::fixed << std::setprecision(std::max(0, int(std::round(-std::log10(step))))) << y << "m";
         t.setString(ss.str());
         auto pos = cam.toScreen(0, y);
         t.setPosition(pos.x + 4, pos.y - 8);
@@ -134,16 +137,16 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         win.draw(t);
     };
 
-    float panelHeight = launched ? 340.f : 220.f; 
+    float panelHeight = 390.f;
     sf::RectangleShape panel({280.f, panelHeight});
-    panel.setFillColor(sf::Color(15, 15, 25, 230));
-    panel.setOutlineColor(sf::Color(75, 150, 210));
-    panel.setOutlineThickness(2);
+    panel.setFillColor(ui::controlPanel);
+    panel.setOutlineColor(ui::border);
+    panel.setOutlineThickness(1);
     panel.setPosition(15, 15);
     win.draw(panel);
 
     float y = 25;
-    line("MajoranaLab", "", y, sf::Color(100, 200, 255)); y += 35;
+    line("MajoranaLab", "", y, ui::accent); y += 35;
 
     std::ostringstream ss;
     ss << std::fixed << std::setprecision(1) << v0 << " m/s";
@@ -169,7 +172,9 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         ss.str(""); ss << std::fixed << std::setprecision(1) << py << " m";
         line("y    : ", ss.str(), y, sf::Color(150, 255, 150)); y += 25;
         
-        y += 10;
+        ss.str(""); ss << std::fixed << std::setprecision(2) << speed << " m/s";
+        line(landed ? "Impact  " : "Speed  ", ss.str(), y, sf::Color(150, 255, 150));
+        y += 35;
     }
 
     auto hint = [&](const std::string& s, float yy) {
@@ -178,10 +183,11 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         t.setPosition(20, yy);
         win.draw(t);
     };
-    hint("SPACE: Launch/Reset", y); y += 18;
+    hint("Space: launch / restart", y); y += 18;
     hint("Arrows: Angle/Speed", y); y += 18;
     hint("G/SHIFT+G: Gravity  R: Reset", y); y += 18; 
-    hint("F1 Guide   F11 Fullscreen", y);
+    hint("I: method    H / Shift+H: step size", y); y += 18;
+    hint("F11   Fullscreen", y);
 }
 
 void drawAngleArc(sf::RenderWindow& win, const Camera& cam, float theta_deg) {
@@ -213,17 +219,13 @@ void drawAngleArc(sf::RenderWindow& win, const Camera& cam, float theta_deg) {
 }
 
 void drawMathPanel(sf::RenderWindow& win, const sf::Font& font, 
-                    float v0, float theta_deg, float g, float t) {
-    float theta_rad = theta_deg * std::numbers::pi_v<float> / 180.0f;
-    float vx0 = v0 * std::cos(theta_rad);
-    float vy0 = v0 * std::sin(theta_rad);
-    
-    float currentY = vy0 * t - 0.5f * g * t * t;
-    if (currentY < 0) currentY = 0;
-
-    float R = (v0 * v0 * std::sin(2 * theta_rad)) / g;
-    float H = (vy0 * vy0) / (2 * g);
-    float Tf = (2 * vy0) / g;
+                    float v0, float theta_deg, float g, double t, const std::string& method,
+                    int stepsPerSecond, double error) {
+    const double theta_rad = theta_deg * std::numbers::pi / 180.0;
+    const auto exact = majorana::projectile::position({}, v0, theta_rad, t, g);
+    const auto R = majorana::projectile::range(v0, theta_rad, g);
+    const auto H = majorana::projectile::maxHeight(v0, theta_rad, g);
+    const auto Tf = majorana::projectile::flightTime(v0, theta_rad, g);
 
     auto renderLine = [&](const std::string& str, float x, float y, sf::Color col, int size = 15) {
         sf::Text text(ui::utf8(str), font, size);
@@ -233,10 +235,10 @@ void drawMathPanel(sf::RenderWindow& win, const sf::Font& font,
     };
 
     float panelWidth = 520.f;
-    sf::RectangleShape bg({panelWidth, 380.f});
-    bg.setFillColor(sf::Color(20, 20, 30, 230));
-    bg.setOutlineColor(sf::Color(65, 195, 172));
-    bg.setOutlineThickness(2);
+    sf::RectangleShape bg({panelWidth, 466.f});
+    bg.setFillColor(ui::dataPanel);
+    bg.setOutlineColor(ui::border);
+    bg.setOutlineThickness(1);
     bg.setPosition(15.f, 15);
     win.draw(bg);
 
@@ -245,24 +247,24 @@ void drawMathPanel(sf::RenderWindow& win, const sf::Font& font,
 
     renderLine("PHYSICS ANALYTICS", px, py, sf::Color(150, 255, 150), 20); py += 40;
 
-    renderLine("Equations of Motion:", px, py, sf::Color(255, 255, 100), 16); py += 25;
+    renderLine("Equations of Motion:", px, py, ui::gold, 16); py += 25;
     
     renderLine("x(t) = v0*cos(theta)*t", px, py, sf::Color(200, 200, 200)); py += 20;
     renderLine("y(t) = v0*sin(theta)*t - 1/2*g*t^2", px, py, sf::Color(200, 200, 200)); py += 30;
 
     std::ostringstream ss;
-    ss << "x(" << std::fixed << std::setprecision(2) << t << "s) = " << (vx0 * t) << " m";
+    ss << "x(" << std::fixed << std::setprecision(2) << t << "s) = " << exact.x << " m";
     renderLine(ss.str(), px + 20, py, sf::Color(120, 180, 255)); py += 22;
     
     ss.str("");
-    ss << "y(" << std::fixed << std::setprecision(2) << t << "s) = " << currentY << " m";
+    ss << "y(" << std::fixed << std::setprecision(2) << t << "s) = " << std::max(0., exact.y) << " m";
     renderLine(ss.str(), px + 20, py, sf::Color(120, 180, 255)); py += 40;
 
     sf::RectangleShape sep({panelWidth - 30, 1});
     sep.setFillColor(sf::Color(100, 100, 100));
     sep.setPosition(px, py); win.draw(sep); py += 15;
 
-    renderLine("Trajectory Characteristics:", px, py, sf::Color(255, 255, 100), 16); py += 25;
+    renderLine("Trajectory Characteristics:", px, py, ui::gold, 16); py += 25;
 
     renderLine("R = (v0^2 * sin(2*theta)) / g", px, py, sf::Color(200, 200, 200), 14); py += 18;
     ss.str(""); ss << "Theoretical Range (R): " << std::fixed << std::setprecision(2) << R << " m";
@@ -274,36 +276,25 @@ void drawMathPanel(sf::RenderWindow& win, const sf::Font& font,
 
     renderLine("Tf = (2 * v0 * sin(theta)) / g", px, py, sf::Color(200, 200, 200), 14); py += 18;
     ss.str(""); ss << "Total Flight Time: " << std::fixed << std::setprecision(2) << Tf << " s";
-    renderLine(ss.str(), px + 15, py, sf::Color(255, 200, 50));
+    renderLine(ss.str(), px + 15, py, sf::Color(255, 200, 50)); py += 32;
+    renderLine(method + "    h = 1/" + std::to_string(stepsPerSecond) + " s", px, py,
+               sf::Color(120, 220, 220)); py += 22;
+    ss.str(""); ss << "y(numeric) - y(exact) = " << std::scientific << error << " m";
+    renderLine(ss.str(), px, py, sf::Color(220, 220, 230)); py += 22;
+    renderLine("Track ends at analytical T. Vertical error is retained.", px, py,
+               sf::Color(155, 175, 200), 14);
 }
 
 // ═════════════════════════════════════════════════════════════
-int main() {
+} // namespace
+
+int run_projectile_demo(sf::RenderWindow& window, std::string_view topic) {
     // ── Window setup ─────────────────────────────────────────
     const unsigned W = 1024, H = 640;
     ui::Fullscreen fullscreenMode;
-    sf::RenderWindow window(
-        sf::VideoMode(W, H),
-        "MajoranaLab — Projectile Motion",
-        sf::Style::Default
-    );
-    window.setFramerateLimit(60);
-
-    // ── Font ─────────────────────────────────────────────────
     sf::Font font;
-    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
-        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
-            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
-                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
-                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
-                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
-                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    ui::loadFont(font);
+
     Camera cam{60.f, H - 60.f, 1.f};
 
     // ── Simulation parameters ────────────────────────────────
@@ -314,11 +305,19 @@ int main() {
     // ── State ────────────────────────────────────────────────
     bool launched = false;
     bool landed   = false;
-    float simTime = 0.0f;
-
+    double simTime = 0.0;
+    double elapsed = 0.0;
+    int stepsPerSecond = 120;
+    using Method = majorana::IntegratorType;
+    Method method = Method::RK4;
+    auto methodName = [&]() {
+        if (method == Method::RK4) return "RK4 (constant g)";
+        return method == Method::Euler ? "Euler" : "Symplectic Euler";
+    };
 
     majorana::Particle particle;
     std::vector<sf::Vector2f> trail;
+    std::vector<sf::Vector2f> velocities;
 
     // Analytical trajectory preview (dots)
     auto buildPreview = [&]() -> std::vector<sf::Vector2f> {
@@ -338,7 +337,25 @@ int main() {
     // ── Clock ────────────────────────────────────────────────
     bool showGuide = false;
     sf::Clock clock;
+    ui::Playback playback;
+    auto restart = [&](bool launch) {
+        launched = launch;
+        landed = false;
+        elapsed = simTime = 0.;
+        particle = majorana::projectile::makeParticle({}, v0, theta_deg * std::numbers::pi / 180., 1., g);
+        trail.clear();
+        velocities = {{0.f, float(particle.velocity.y)}};
+        clock.restart();
+    };
+    auto preset = [&](int index) {
+        theta_deg = index == 0 ? 30.f : index == 1 ? 60.f : 45.f;
+        g = index == 2 ? 1.62f : 9.81f;
+        v0 = 25.f;
+        restart(false);
+    };
+    restart(false);
 
+    if (topic == "numerical_motion") method = Method::Euler;
     while (window.isOpen()) {
         // ── Events ───────────────────────────────────────────
         sf::Event ev;
@@ -350,59 +367,51 @@ int main() {
             }
             if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
                 continue;
-            if (ev.type == sf::Event::Closed)
+            if (ev.type == sf::Event::Closed) {
+                window.close();
                 return 0;
+            }
+            if (ev.type == sf::Event::KeyPressed && playback.handle(ev.key.code, preset)) continue;
 
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
                     case sf::Keyboard::Escape:
                         return 0;
 
-                    case sf::Keyboard::Space:
-                        if (!launched || landed) {
-                            // Launch
-                            float theta = theta_deg * std::numbers::pi_v<float> / 180.0f;
-                            particle = majorana::projectile::makeParticle(
-                                {0,0}, v0, theta, 1.0, g);
-                            trail.clear();
-                            simTime  = 0.0f;
-                            launched = true;
-                            landed   = false;
-                            clock.restart();
-                        }
+                    case sf::Keyboard::Space: restart(true); break;
+                    case sf::Keyboard::I:
+                        method = method == Method::RK4 ? Method::Euler :
+                                 method == Method::Euler ? Method::SymplecticEuler : Method::RK4;
+                        restart(launched);
                         break;
-
+                    case sf::Keyboard::H:
+                        stepsPerSecond = std::clamp(ev.key.shift ? stepsPerSecond * 2 :
+                                                  stepsPerSecond / 2, 30, 240);
+                        restart(launched);
+                        break;
                     case sf::Keyboard::Right:
-                        if (!launched || landed) theta_deg = std::min(theta_deg + 1.0f, 89.0f);
-                        break;
-
                     case sf::Keyboard::Left:
-                        if (!launched || landed) theta_deg = std::max(theta_deg - 1.0f, 1.0f);
+                        theta_deg = std::clamp(theta_deg + (ev.key.code == sf::Keyboard::Right ?
+                                                1.f : -1.f), 1.f, 89.f);
+                        restart(launched && !landed);
                         break;
-
                     case sf::Keyboard::Up:
-                        if (!launched || landed) v0 = std::min(v0 + 1.0f, 200.0f);
-                        break;
-
                     case sf::Keyboard::Down:
-                        if (!launched || landed) v0 = std::max(v0 - 1.0f, 1.0f);
+                        v0 = std::clamp(v0 + (ev.key.code == sf::Keyboard::Up ? 1.f : -1.f),
+                                        1.f, 200.f);
+                        restart(launched && !landed);
                         break;
-
                     case sf::Keyboard::G:
-                        if (!launched || landed) {
-                            if (ev.key.shift)
-                                g = std::max(g - 0.5f, 0.5f);
-                            else
-                                g = std::min(g + 0.5f, 30.0f);
-                        }
+                        g = std::clamp(g + (ev.key.shift ? -0.5f : 0.5f), 0.5f, 30.f);
+                        restart(launched && !landed);
                         break;
-
                     case sf::Keyboard::R:
-                        if (!launched || landed) {
-                            v0 = 50.0f;
-                            theta_deg = 45.0f;
-                            g = 9.81f;
-                        }
+                        v0 = 50.f;
+                        theta_deg = 45.f;
+                        g = 9.81f;
+                        stepsPerSecond = 120;
+                        method = Method::RK4;
+                        restart(false);
                         break;
 
                     case sf::Keyboard::F11:
@@ -420,54 +429,54 @@ int main() {
 
 
         // Fit the whole ballistic arc, including high-speed and low-gravity presets.
-        const float angle = theta_deg * std::numbers::pi_v<float> / 180.f;
-        const float range = v0 * v0 * std::sin(2 * angle) / g;
-        const float peak = v0 * v0 * std::sin(angle) * std::sin(angle) / (2 * g);
-        const float scale = std::min({(W - 110.f) / range, (H - 100.f) / peak, 100.f});
-        if (landed && scale != cam.scale) {
-            trail.clear();
-            launched = landed = false;
-            simTime = 0.f;
-        }
-        cam.scale = scale;
+        const double angle = theta_deg * std::numbers::pi / 180.;
+        const double range = majorana::projectile::range(v0, angle, g);
+        const double peak = majorana::projectile::maxHeight(v0, angle, g);
+        const double flight = majorana::projectile::flightTime(v0, angle, g);
+        cam.scale = std::min((W - 110.) / range, (H - 100.) / peak);
         const float worldW = (W - 90.f) / cam.scale;
         const float worldH = (H - 80.f) / cam.scale;
         const float gridStep = std::pow(10.f, std::ceil(std::log10(70.f / cam.scale)));
 
-        // ── Physics update ───────────────────────────────────
-        float dt = clock.restart().asSeconds();
-        dt = std::min(dt, 0.05f); // cap for safety
-
-        if (launched && !landed) {
-            simTime += dt;
-            majorana::integrateSymplecticEuler(particle, dt);
-
-            trail.push_back(cam.toScreen(
-                (float)particle.position.x,
-                (float)particle.position.y));
-
-            if (particle.position.y <= 0.0 && simTime > 0.05f) {
-                landed = true;
-                particle.position.y = 0.0;
+        // Integrate whole, frame-independent steps. Only the last one may be shorter.
+        if (playback.stepping && !launched) restart(true);
+        const double dt = playback.tick(clock);
+        if (launched && !landed && dt > 0) {
+            elapsed = std::min(flight, elapsed + dt);
+            const double h = 1. / stepsPerSecond;
+            if (trail.empty()) trail.push_back(cam.toScreen(0, 0));
+            while (simTime < flight && (simTime + h <= elapsed || elapsed == flight)) {
+                const double next = std::min(simTime + h, flight);
+                majorana::integrate(particle, next - simTime, method);
+                simTime = next;
+                // Bound rendering work even for long, low-gravity trajectories.
+                if (trail.size() <= 2048 * simTime / flight || simTime == flight) {
+                    trail.push_back(cam.toScreen(particle.position.x, particle.position.y));
+                    velocities.emplace_back(simTime, particle.velocity.y);
+                }
             }
+            landed = simTime == flight;
         }
+        const auto exact = majorana::projectile::position({}, v0, angle, simTime, g);
 
         // ── Draw ─────────────────────────────────────────────
-        window.clear(sf::Color(10, 10, 18));
-        ui::Layout layout(window, {0, 0, 1024, 640}, {310, 390}, {550, 430});
+        window.clear(ui::background);
+        ui::Layout layout(window, {0, 0, 1024, 640}, {310, 580}, {550, 500});
 
         drawGrid(window, cam, worldW, worldH, gridStep);
         drawLabels(window, font, cam, worldW, worldH, gridStep);
 
-        // Analytical preview (when not launched)
+        // Retain the analytical trajectory while comparing numerical methods.
         if (!launched || landed) {
             drawAngleArc(window, cam, theta_deg);
             drawAngleArrow(window, cam, font, theta_deg, v0);
+        }
+        {
             auto preview = buildPreview();
             for (size_t i = 1; i < preview.size(); ++i) {
                 sf::Vertex line[] = {
-                    { preview[i-1], sf::Color(60, 100, 160, 180) },
-                    { preview[i],   sf::Color(60, 100, 160, 180) }
+                    { preview[i-1], sf::Color(60, 120, 185, 225) },
+                    { preview[i],   sf::Color(60, 120, 185, 225) }
                 };
                 window.draw(line, 2, sf::Lines);
             }
@@ -515,9 +524,13 @@ int main() {
                 (float)particle.speed(),
                 launched, landed);
 
+        ui::plot(window, font, {15, 420, 280, 145}, "Vertical velocity", "t (s)", "m/s",
+                 {{velocities, sf::Color(120, 220, 220)}});
         layout.showDetails();
-        drawMathPanel(window, font, v0, theta_deg, g, simTime);
+        drawMathPanel(window, font, v0, theta_deg, g, simTime, methodName(),
+                      stepsPerSecond, particle.position.y - exact.y);
 
+        playback.bar(window, font, !topic.empty());
         window.display();
     }
 

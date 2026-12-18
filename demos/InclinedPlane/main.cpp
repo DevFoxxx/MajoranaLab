@@ -1,4 +1,5 @@
 #include "../GuideView.hpp"
+#include "../Plot.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/InclinedPlane/main.cpp
@@ -40,6 +41,8 @@
 #include <deque>
 #include <algorithm>
 
+namespace {
+
 using namespace majorana;
 
 // ── Arrow helper ──────────────────────────────────────────────
@@ -72,9 +75,9 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
              bool paused, bool at_bottom) {
 
     sf::RectangleShape panel({310.f, 520.f});
-    panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(75,150,210));
-    panel.setOutlineThickness(2);
+    panel.setFillColor(ui::controlPanel);
+    panel.setOutlineColor(ui::border);
+    panel.setOutlineThickness(1);
     panel.setPosition(15, 15);
     win.draw(panel);
 
@@ -87,14 +90,14 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     };
     auto sep = [&](float y) {
         sf::RectangleShape s({270.f, 1.f});
-        s.setFillColor(sf::Color(60,60,80));
+        s.setFillColor(ui::border);
         s.setPosition(25, y);
         win.draw(s);
     };
 
     float x = 25.f, y = 22.f;
-    txt("MajoranaLab", x, y, sf::Color(100,200,255), 17); y += 28;
-    txt("Inclined Plane Simulator", x, y, sf::Color(160,160,180), 13); y += 22;
+    txt("MajoranaLab", x, y, ui::accent, 17); y += 28;
+    txt("Inclined Plane Simulator", x, y, ui::secondary, 13); y += 22;
     sep(y); y += 10;
 
     // Parameters
@@ -151,22 +154,23 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         txt("t     : ", x, y, sf::Color(180,180,200)); txt(ss.str(), x+75, y, sf::Color(200,200,220)); y+=18;
         if (at_bottom) { txt("REACHED BOTTOM", x, y, sf::Color(255,220,50)); y+=18; }
     } else {
-        txt("-- press Space to launch --", x, y, sf::Color(164,178,205)); y+=18;
+        txt("-- press Space to launch --", x, y, ui::secondary); y+=18;
     }
     sep(y); y += 10;
 
     // Controls
     auto hint = [&](const std::string& s, float yy) {
-        txt(s, x, yy, sf::Color(90,90,120), 11);
+        txt(s, x, yy, ui::secondary, 11);
     };
     hint("Up/Down    : theta +/- 1 deg", y); y+=14;
     hint("K/Shift+K  : mu_k  +/- 0.01", y); y+=14;
     hint("S/Shift+S  : mu_s  +/- 0.01", y); y+=14;
     hint("M/Shift+M  : mass  +/- 0.5 kg", y); y+=14;
+    hint("L, G (+Shift) : length, gravity +/-", y); y+=14;
     hint("Space      : launch / reset", y); y+=14;
     hint("R          : reset defaults", y); y+=14;
-    hint("F1 Guide   F11 Fullscreen", y); y+=14;
-    hint("Esc        : quit", y);
+    hint("F11   Fullscreen", y); y+=14;
+
 
     if (paused && launched) {
         txt("  PAUSED  ", x, y + 20, sf::Color(255,200,50), 16);
@@ -176,14 +180,14 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
 // ── Analytics (right panel) ───────────────────────────────────
 void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
                    float theta_deg, float mu_s, float mu_k,
-                   float mass, float v, float t_sim, bool launched) {
+                   float mass, float v, float t_sim, bool launched, float g, float length) {
     float pw = 470.f, ph = 420.f;
     float px = 15.f, py = 15.f;
 
     sf::RectangleShape bg({pw, ph});
-    bg.setFillColor(sf::Color(20,20,30,230));
-    bg.setOutlineColor(sf::Color(65,195,172));
-    bg.setOutlineThickness(2);
+    bg.setFillColor(ui::dataPanel);
+    bg.setOutlineColor(ui::border);
+    bg.setOutlineThickness(1);
     bg.setPosition(px, py);
     win.draw(bg);
 
@@ -202,7 +206,7 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     };
 
     float theta = theta_deg * std::numbers::pi_v<float> / 180.f;
-    float g = 9.81f;
+
     float N   = static_cast<float>(incline::normalForce(mass, theta, g));
     float Fd  = static_cast<float>(incline::drivingForce(mass, theta, g));
     float fk  = static_cast<float>(incline::kineticFrictionForce(mass, theta, mu_k, g));
@@ -215,9 +219,9 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 
     txt("PHYSICS ANALYTICS  --  Inclined Plane", x, y, sf::Color(150,255,150), 16); y+=30;
 
-    txt("Force decomposition:", x, y, sf::Color(255,255,100), 14); y+=20;
+    txt("Force decomposition:", x, y, ui::gold, 14); y+=20;
     ss << "  N     = m*g*cos(th) = " << std::fixed << std::setprecision(2)
-       << mass << "*9.81*cos(" << std::setprecision(1) << theta_deg
+       << mass << "*" << g << "*cos(" << std::setprecision(1) << theta_deg
        << "d) = " << std::setprecision(2) << N << " N";
     txt(ss.str(), x, y, sf::Color(100,220,255)); y+=16; ss.str("");
 
@@ -234,7 +238,7 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 
     sep(x, y); y+=12;
 
-    txt("Equilibrium check:", x, y, sf::Color(255,255,100), 14); y+=20;
+    txt("Equilibrium check:", x, y, ui::gold, 14); y+=20;
     ss << "  tan(" << std::setprecision(1) << theta_deg << "d) = "
        << std::setprecision(3) << std::tan(theta)
        << (eq ? "  <=  " : "  >   ") << "mu_s = " << mu_s
@@ -243,18 +247,20 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
 
     sep(x, y); y+=12;
 
-    txt("Acceleration (sliding down):", x, y, sf::Color(255,255,100), 14); y+=20;
+    txt("Acceleration (sliding down):", x, y, ui::gold, 14); y+=20;
     ss << "  a = g*(sin(th) - mu_k*cos(th))";
     txt(ss.str(), x, y, sf::Color(200,200,200)); y+=16; ss.str("");
-    ss << "  a = 9.81*(" << std::setprecision(3) << std::sin(theta)
+    ss << "  a = " << g << "*(" << std::setprecision(3) << std::sin(theta)
        << " - " << mu_k << "*" << std::setprecision(3) << std::cos(theta)
        << ") = " << std::setprecision(3) << a << " m/s2";
     txt(ss.str(), x, y, a > 0 ? sf::Color(255,140,60) : sf::Color(80,220,120)); y+=20; ss.str("");
 
     sep(x, y); y+=12;
 
-    if (launched) {
-        txt("Live equations:", x, y, sf::Color(255,255,100), 14); y+=20;
+    ss << "  L = " << length << " m     g = " << g << " m/s²";
+    txt(ss.str(), x, y, sf::Color(200,200,220)); y+=18; ss.str("");
+    if (launched && !eq) {
+        txt("Live equations:", x, y, ui::gold, 14); y+=20;
         float v_analytical = a * t_sim;
         float d_analytical = 0.5f * a * t_sim * t_sim;
         ss << "  v(t) = a*t = " << std::setprecision(3) << a
@@ -266,7 +272,7 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
         ss << "  v_sim = " << std::setprecision(3) << v << " m/s";
         txt(ss.str(), x, y, sf::Color(120,200,120)); y+=16; ss.str("");
     } else {
-        txt("Angle of repose:", x, y, sf::Color(255,255,100), 14); y+=20;
+        txt("Angle of repose:", x, y, ui::gold, 14); y+=20;
         float theta_repose = static_cast<float>(incline::angleOfRepose(mu_s));
         ss << "  theta_max = arctan(mu_s) = arctan(" << mu_s
            << ") = " << std::setprecision(1)
@@ -279,74 +285,13 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     }
 }
 
-// ── v(t) mini-graph ───────────────────────────────────────────
-void drawVelocityGraph(sf::RenderWindow& win, const sf::Font& font,
-                       const std::deque<float>& v_history,
-                       float t_sim, float v_max) {
-    float gw = 260.f, gh = 90.f;
-    float gx = 120.f;
-    float gy = 480.f;
+} // namespace
 
-    sf::RectangleShape bg({gw, gh});
-    bg.setFillColor(sf::Color(15,15,25,220));
-    bg.setOutlineColor(sf::Color(80,80,100));
-    bg.setOutlineThickness(1);
-    bg.setPosition(gx, gy);
-    win.draw(bg);
-
-    sf::Text lbl("v(t)  [m/s]", font, 10);
-    lbl.setFillColor(sf::Color(150,150,170));
-    lbl.setPosition(gx+4, gy+2);
-    win.draw(lbl);
-
-    if (v_history.size() < 2 || v_max < 0.001f) return;
-
-    float pad = 10.f;
-    for (size_t i = 1; i < v_history.size(); ++i) {
-        float x0 = gx + pad + (float)(i-1) / v_history.size() * (gw - 2*pad);
-        float x1 = gx + pad + (float)(i)   / v_history.size() * (gw - 2*pad);
-        float y0 = gy + gh - pad - (v_history[i-1] / v_max) * (gh - 2*pad);
-        float y1 = gy + gh - pad - (v_history[i]   / v_max) * (gh - 2*pad);
-        float alpha = 100.f + 155.f * i / v_history.size();
-        sf::Vertex line[] = {
-            {{x0, y0}, sf::Color(80, 220, 120, (sf::Uint8)alpha)},
-            {{x1, y1}, sf::Color(80, 220, 120, (sf::Uint8)alpha)}
-        };
-        win.draw(line, 2, sf::Lines);
-    }
-
-    // Axis labels
-    std::ostringstream ss;
-    ss << std::fixed << std::setprecision(1) << v_max << " m/s";
-    sf::Text top_lbl(ss.str(), font, 9);
-    top_lbl.setFillColor(sf::Color(100,100,120));
-    top_lbl.setPosition(gx + gw - 55, gy + 2);
-    win.draw(top_lbl);
-}
-
-// =============================================================
-int main() {
+int run_inclined_plane_demo(sf::RenderWindow& window, std::string_view topic) {
     const unsigned W = 1200, H = 760;
     ui::Fullscreen fullscreenMode;
-    sf::RenderWindow window(sf::VideoMode(W, H),
-        "MajoranaLab -- Inclined Plane",
-        sf::Style::Default);
-    window.setFramerateLimit(60);
-
     sf::Font font;
-    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
-        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
-            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
-                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
-                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
-                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
-                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    ui::loadFont(font);
 
     // ── Physics state ─────────────────────────────────────────
     float theta_deg = 30.f;
@@ -360,18 +305,16 @@ int main() {
     bool  launched  = false;
     bool  sliding   = false;
     bool  at_bottom = false;
-    bool  paused    = false;
 
-    const float SLOPE_LEN = 80.f;  // meters
-    const float G = 9.81f;
 
-    std::deque<float> v_history;
-    float v_max_seen = 0.1f;
+    float SLOPE_LEN = 80.f;  // meters
+    float G = 9.81f;
+
+    std::vector<sf::Vector2f> v_history{{0,0}};
 
     // ── Geometry helpers ──────────────────────────────────────
     // Slope drawn from top-left to bottom-right in screen space.
     // Origin of slope (top end) at screen coords (ox, oy).
-    // Direction down the slope: (cos(-theta), sin(-theta)) ... wait:
     // slope goes right and downward:
     //   down-slope unit vec in screen: (cos θ, sin θ)  [y down in screen]
 
@@ -410,12 +353,25 @@ int main() {
 
     bool showGuide = false;
     sf::Clock clock;
+    ui::Playback playback;
+    std::deque<float> trail_pos;
 
     auto resetSim = [&]() {
         body_pos = 0.f; body_vel = 0.f;
         t_sim = 0.f; launched = false; sliding = false;
-        at_bottom = false; paused = false;
-        v_history.clear(); v_max_seen = 0.1f;
+        at_bottom = false;
+        trail_pos.clear(); v_history = {{0,0}};
+    };
+
+    auto preset = [&](int index) {
+        theta_deg = index == 0 ? 20.f : 40.f;
+        mu_s = 0.4f; mu_k = 0.25f; mass = 5.f;
+        SLOPE_LEN = 80.f;
+        G = index == 2 ? 1.62f : 9.81f;
+        resetSim();
+        rebuildGeom(slope_origin, slope_dir_screen, px_per_m);
+        launched = true;
+        sliding = !incline::isInEquilibrium(theta_deg * std::numbers::pi_v<float>/180.f, mu_s);
     };
 
     while (window.isOpen()) {
@@ -428,7 +384,11 @@ int main() {
             }
             if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
                 continue;
-            if (ev.type == sf::Event::Closed) return 0;
+            if (ev.type == sf::Event::Closed) {
+                window.close();
+                return 0;
+            }
+            if (ev.type == sf::Event::KeyPressed && playback.handle(ev.key.code, preset)) continue;
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
                     case sf::Keyboard::Escape: return 0;
@@ -436,11 +396,21 @@ int main() {
                         if (!launched) {
                             float theta = theta_deg * std::numbers::pi_v<float> / 180.f;
                             sliding = !incline::isInEquilibrium(theta, mu_s);
-                            launched = true; paused = false;
+                            launched = true;
                             clock.restart();
                         } else resetSim();
                         break;
+                    case sf::Keyboard::L:
+                        SLOPE_LEN = std::clamp(SLOPE_LEN + (ev.key.shift ? -5.f : 5.f), 5.f, 200.f);
+                        resetSim();
+                        rebuildGeom(slope_origin, slope_dir_screen, px_per_m);
+                        break;
+                    case sf::Keyboard::G:
+                        G = std::clamp(G + (ev.key.shift ? -0.5f : 0.5f), 0.1f, 30.f);
+                        resetSim();
+                        break;
                     case sf::Keyboard::R:
+                        SLOPE_LEN = 80.f; G = 9.81f;
                         theta_deg = 30.f; mu_s = 0.40f; mu_k = 0.25f; mass = 5.0f;
                         resetSim();
                         rebuildGeom(slope_origin, slope_dir_screen, px_per_m);
@@ -481,35 +451,39 @@ int main() {
         }
 
 
-        float dt = clock.restart().asSeconds();
-        dt = std::min(dt, 0.05f);
+        if (playback.stepping) {
+            if (!launched) sliding = !incline::isInEquilibrium(theta_deg * std::numbers::pi_v<float>/180.f, mu_s);
+            launched = true;
+        }
+        float dt = playback.tick(clock);
 
         float theta = theta_deg * std::numbers::pi_v<float> / 180.f;
 
         // ── Physics update ────────────────────────────────────
-        if (launched && !paused && !at_bottom) {
+        if (launched && dt > 0 && !at_bottom) {
             if (sliding) {
                 float a = static_cast<float>(incline::accelerationDown(G, theta, mu_k));
-                body_vel += a * dt;
-                if (body_vel < 0.f) { body_vel = 0.f; sliding = false; }
-                body_pos += body_vel * dt;
+                // Constant acceleration, with the last sample exactly at the foot.
+                float arrival = incline::timeToSlideDown(SLOPE_LEN, G, theta, mu_k);
+                t_sim = std::min(t_sim + dt, arrival);
+                body_vel = a * t_sim;
+                body_pos = 0.5f * body_vel * t_sim;
+                at_bottom = t_sim >= arrival;
+            } else {
                 t_sim += dt;
-                if (body_pos >= SLOPE_LEN) {
-                    body_pos = SLOPE_LEN; at_bottom = true;
-                }
             }
             // Record velocity history
-            v_history.push_back(body_vel);
-            if (v_history.size() > 300) v_history.pop_front();
-            v_max_seen = std::max(v_max_seen, body_vel);
+            v_history.emplace_back(t_sim, body_vel);
+            if (v_history.size() > 300) v_history.erase(v_history.begin());
         }
 
         // ── Body screen position ──────────────────────────────
         sf::Vector2f body_screen =
-            slope_origin + slope_dir_screen * (body_pos * px_per_m);
+            slope_origin + slope_dir_screen * (body_pos * px_per_m)
+            + sf::Vector2f(slope_dir_screen.y, -slope_dir_screen.x) * 15.f;
 
         // ── Draw ──────────────────────────────────────────────
-        window.clear(sf::Color(10, 10, 18));
+        window.clear(ui::background);
         ui::Layout layout(window, {270, 0, 500, 700}, {340, 680}, {500, 610});
 
         // Background grid (subtle)
@@ -556,8 +530,8 @@ int main() {
 
         // Vertical line (height indicator)
         sf::Vertex vert_line[] = {
-            {slope_origin, sf::Color(60,60,80)},
-            {{slope_origin.x, slope_end.y}, sf::Color(60,60,80)}
+            {slope_origin, ui::border},
+            {{slope_origin.x, slope_end.y}, ui::border}
         };
         window.draw(vert_line, 2, sf::Lines);
 
@@ -594,8 +568,7 @@ int main() {
 
         // ── Trail ─────────────────────────────────────────────
         // (store trail as distance along slope)
-        static std::deque<float> trail_pos;
-        if (launched && !at_bottom)
+        if (launched && dt > 0 && !at_bottom)
             trail_pos.push_back(body_pos);
         else if (!launched)
             trail_pos.clear();
@@ -613,8 +586,8 @@ int main() {
         }
 
         // ── Force vectors (drawn at body center) ──────────────
-        // Force scale: 1 N -> 1.5 px
-        float fs = 1.5f;
+        // Keep vector lengths proportional to the weight.
+        float fs = 72.f / (mass * G);
 
         // Rotate the slope tangent towards the top of the screen.
         const sf::Vector2f n_dir(slope_dir_screen.y, -slope_dir_screen.x);
@@ -686,17 +659,17 @@ int main() {
         // ── Panels ────────────────────────────────────────────
         layout.showControls();
         drawHUD(window, font, theta_deg, mu_s, mu_k, mass,
-                body_vel, t_sim, launched, sliding, paused, at_bottom);
+                body_vel, t_sim, launched, sliding, playback.paused, at_bottom);
         layout.showDetails();
         drawAnalytics(window, font, theta_deg, mu_s, mu_k, mass,
-                      body_vel, t_sim, launched);
+                      body_vel, t_sim, launched, G, SLOPE_LEN);
 
         // ── Legend ────────────────────────────────────────────
         {
             layout.showControls();
             float lx = 15.f, ly = 555.f;
             sf::RectangleShape lb({240.f, 100.f});
-            lb.setFillColor(sf::Color(15,15,25,210));
+            lb.setFillColor(ui::controlPanel);
             lb.setOutlineColor(sf::Color(80,80,100));
             lb.setOutlineThickness(1);
             lb.setPosition(lx, ly);
@@ -717,7 +690,8 @@ int main() {
         }
 
         layout.showDetails();
-        drawVelocityGraph(window, font, v_history, t_sim, v_max_seen);
+        ui::plot(window,font,{15,450,470,146},"Downhill velocity","s","m/s",{{v_history,ui::accent}});
+        playback.bar(window, font, !topic.empty());
         window.display();
     }
     return 0;

@@ -1,4 +1,5 @@
 #include "../GuideView.hpp"
+#include "../Plot.hpp"
 #include <iostream>
 // =============================================================
 //  MajoranaLab :: demos/SpringOscillator/main.cpp
@@ -33,6 +34,8 @@
 #include <vector>
 #include <deque>
 #include <algorithm>
+
+namespace {
 
 using namespace majorana;
 
@@ -79,14 +82,14 @@ void drawSpring(sf::RenderWindow& win,
 
 // ── HUD left panel ────────────────────────────────────────────
 void drawHUD(sf::RenderWindow& win, const sf::Font& font,
-             float k, float mass, float b_damp,
+             float k, float mass, double b_damp,
              float x, float v, float t_sim,
              bool launched, float x0, float omega0) {
 
     sf::RectangleShape panel({310.f, 560.f});
-    panel.setFillColor(sf::Color(15,15,25,225));
-    panel.setOutlineColor(sf::Color(75,150,210));
-    panel.setOutlineThickness(2);
+    panel.setFillColor(ui::controlPanel);
+    panel.setOutlineColor(ui::border);
+    panel.setOutlineThickness(1);
     panel.setPosition(15, 15);
     win.draw(panel);
 
@@ -99,15 +102,15 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     };
     auto sep = [&](float y) {
         sf::RectangleShape s({270.f, 1.f});
-        s.setFillColor(sf::Color(60,60,80));
+        s.setFillColor(ui::border);
         s.setPosition(25, y);
         win.draw(s);
     };
 
     std::ostringstream ss;
     float px = 25.f, py = 22.f;
-    txt("MajoranaLab", px, py, sf::Color(100,200,255), 17); py+=28;
-    txt("Spring Oscillator", px, py, sf::Color(160,160,180), 13); py+=22;
+    txt("MajoranaLab", px, py, ui::accent, 17); py+=28;
+    txt("Spring Oscillator", px, py, ui::secondary, 13); py+=22;
     sep(py); py+=10;
 
     txt("PARAMETERS", px, py, sf::Color(200,200,100), 12); py+=18;
@@ -126,19 +129,19 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
     txt("omega0: ", px, py, sf::Color(180,180,200)); txt(ss.str(), px+80, py, sf::Color(200,200,255)); py+=18; ss.str("");
     float T = (omega0 > 0.01f) ? 2.f*PI/omega0 : 0.f;
     ss << std::fixed << std::setprecision(3) << T << " s";
-    txt("T     : ", px, py, sf::Color(180,180,200)); txt(ss.str(), px+80, py, sf::Color(180,180,255)); py+=18; ss.str("");
+    txt("T0    : ", px, py, sf::Color(180,180,200)); txt(ss.str(), px+80, py, sf::Color(180,180,255)); py+=18; ss.str("");
     float f0 = (T > 0.001f) ? 1.f/T : 0.f;
     ss << std::fixed << std::setprecision(3) << f0 << " Hz";
-    txt("f     : ", px, py, sf::Color(180,180,200)); txt(ss.str(), px+80, py, sf::Color(160,160,255)); py+=18; ss.str("");
+    txt("f0    : ", px, py, sf::Color(180,180,200)); txt(ss.str(), px+80, py, sf::Color(160,160,255)); py+=18; ss.str("");
 
-    float crit = 2.f * std::sqrt(k * mass);
+    double crit = 2. * std::sqrt(double(k) * mass);
     ss << std::fixed << std::setprecision(3) << crit << " N*s/m";
     txt("b_crit: ", px, py, sf::Color(180,180,200)); txt(ss.str(), px+80, py, sf::Color(200,160,200)); py+=18; ss.str("");
 
     std::string regime;
     sf::Color rcol;
-    if (b_damp < crit - 0.01f)      { regime = "UNDERDAMPED";   rcol = sf::Color(80,220,120); }
-    else if (b_damp < crit + 0.01f) { regime = "CRITICAL";      rcol = sf::Color(255,220,50); }
+    if (b_damp < crit - 1e-8)      { regime = "UNDERDAMPED";   rcol = sf::Color(80,220,120); }
+    else if (b_damp < crit + 1e-8) { regime = "CRITICAL";      rcol = sf::Color(255,220,50); }
     else                              { regime = "OVERDAMPED";   rcol = sf::Color(255,100,80); }
     txt(regime, px, py, rcol, 13); py+=20;
     sep(py); py+=10;
@@ -153,35 +156,35 @@ void drawHUD(sf::RenderWindow& win, const sf::Font& font,
         txt("t     : ", px, py, sf::Color(180,180,200)); txt(ss.str(), px+75, py, sf::Color(200,200,200)); py+=18; ss.str("");
         sep(py); py+=10;
     } else {
-        txt("Press Space to launch", px, py, sf::Color(164,178,205)); py+=22;
+        txt("Press Space to launch", px, py, ui::secondary); py+=22;
         sep(py); py+=10;
     }
 
     // Controls
     auto hint = [&](const std::string& s, float yy) {
-        txt(s, px, yy, sf::Color(90,90,120), 11);
+        txt(s, px, yy, ui::secondary, 11);
     };
     hint("Left/Right : x0  +/- 0.1 m",  py); py+=14;
     hint("K/Shift+K  : k   +/- 5 N/m",  py); py+=14;
     hint("M/Shift+M  : mass+/- 0.1 kg",  py); py+=14;
-    hint("D/Shift+D  : b   +/- 0.05",    py); py+=14;
+    hint("D/Shift+D  : b +/- 0.05   C : critical",    py); py+=14;
     hint("Space      : launch / reset",   py); py+=14;
     hint("R          : reset defaults",   py); py+=14;
-    hint("F1 Guide   F11 Fullscreen",       py); py+=14;
-    hint("Esc        : quit",             py);
+    hint("F11   Fullscreen",       py); py+=14;
+    hint("Esc        : back",             py);
 }
 
 // ── Analytics right panel ─────────────────────────────────────
 void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
-                   float k, float mass, float b_damp,
-                   float x, float v, float x0, float t_sim, bool launched) {
+                   float k, float mass, double b_damp,
+                   double x, double v, float x0, double t_sim) {
     float pw = 430.f, ph = 520.f;
     float px = 15.f, py = 15.f;
 
     sf::RectangleShape bg({pw, ph});
-    bg.setFillColor(sf::Color(20,20,30,230));
-    bg.setOutlineColor(sf::Color(65,195,172));
-    bg.setOutlineThickness(2);
+    bg.setFillColor(ui::dataPanel);
+    bg.setOutlineColor(ui::border);
+    bg.setOutlineThickness(1);
     bg.setPosition(px, py);
     win.draw(bg);
 
@@ -210,7 +213,7 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     float E  = KE + PE;
     float E0 = static_cast<float>(spring::potentialEnergy(k, x0)); // initial (v0=0)
 
-    txt("Energy breakdown:", xe, ye, sf::Color(255,255,100), 14); ye+=20;
+    txt("Energy breakdown:", xe, ye, ui::gold, 14); ye+=20;
     ss << "  KE = 1/2*m*v^2 = " << std::fixed << std::setprecision(3)
        << KE << " J";
     txt(ss.str(), xe, ye, sf::Color(80,220,120)); ye+=16; ss.str("");
@@ -226,7 +229,7 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     sep(xe, ye); ye+=12;
 
     // Energy bars
-    txt("Energy visualisation:", xe, ye, sf::Color(255,255,100), 14); ye+=20;
+    txt("Energy visualisation:", xe, ye, ui::gold, 14); ye+=20;
     float bar_max_w = pw - 30.f;
     auto drawBar = [&](const std::string& lbl, float val, float maxv,
                        sf::Color col, float& yb) {
@@ -261,7 +264,7 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     drawBar("E  (total)",   E,  maxE, sf::Color(120,150,255,200), ye);
     sep(xe, ye); ye+=12;
 
-    txt("Hooke's law:", xe, ye, sf::Color(255,255,100), 14); ye+=20;
+    txt("Hooke's law:", xe, ye, ui::gold, 14); ye+=20;
     float Fspring = static_cast<float>(spring::force1D(k, x));
     ss << "  F = -k*x = -" << std::fixed << std::setprecision(1)
        << k << "*" << std::setprecision(3) << x
@@ -269,20 +272,30 @@ void drawAnalytics(sf::RenderWindow& win, const sf::Font& font,
     txt(ss.str(), xe, ye, sf::Color(255,100,100)); ye+=16; ss.str("");
     sep(xe, ye); ye+=12;
 
-    txt("ODE and analytical solution:", xe, ye, sf::Color(255,255,100), 14); ye+=20;
+    txt("ODE and analytical solution:", xe, ye, ui::gold, 14); ye+=20;
     txt("  m*x'' + b*x' + k*x = 0", xe, ye, sf::Color(200,200,200)); ye+=16;
     ss << "  omega0 = sqrt(k/m) = " << std::fixed << std::setprecision(3) << omega0 << " rad/s";
     txt(ss.str(), xe, ye, sf::Color(180,180,255)); ye+=16; ss.str("");
 
-    float crit = 2.f * std::sqrt(k * mass);
-    if (b_damp < crit - 0.01f) {
-        float wd = std::sqrt(omega0*omega0 - (b_damp/(2*mass))*(b_damp/(2*mass)));
-        ss << "  omega_d = " << std::fixed << std::setprecision(3) << wd << " rad/s (damped)";
+    double beta = b_damp / (2. * mass);
+    double discriminant = double(k) / mass - beta*beta;
+    txt("  B = b/(2m),  x(0) = x0,  v(0) = 0",xe,ye,sf::Color(200,200,220)); ye+=16;
+    if (std::abs(discriminant)<1e-12) discriminant=0;
+    if (discriminant > 0) {
+        ss << "  w = sqrt(k/m - B²) = " << std::sqrt(discriminant) << " rad/s";
         txt(ss.str(), xe, ye, sf::Color(150,220,150)); ye+=16; ss.str("");
-        txt("  x(t) = A*e^(-bt/2m)*cos(omega_d*t)", xe, ye, sf::Color(180,180,200)); ye+=16;
+        txt("  x = x0 exp(-Bt) (cos wt + B sin(wt)/w)", xe, ye, sf::Color(180,180,200)); ye+=16;
+    } else if (discriminant == 0) {
+        txt("  x = x0 (1 + Bt) exp(-Bt)", xe, ye, sf::Color(255,180,80)); ye+=16;
     } else {
-        txt("  Critically/overdamped: no oscillation", xe, ye, sf::Color(255,180,80)); ye+=16;
+        txt("  d = sqrt(B² - k/m)", xe, ye, sf::Color(255,180,80)); ye+=16;
+        txt("  x = x0 exp(-Bt) (cosh dt + B sinh(dt)/d)", xe, ye, sf::Color(180,180,200)); ye+=16;
     }
+    const double exact = spring::dampedPosition(x0, k, mass, b_damp, t_sim);
+    ss << "  Exact x = " << exact << " m    RK4 error = " << std::scientific << std::setprecision(1)
+       << std::abs(x-exact) << " m";
+    txt(ss.str(), xe, ye, sf::Color(100,220,255));
+
 }
 
 // ── Phase portrait ────────────────────────────────────────────
@@ -294,7 +307,7 @@ void drawPhasePortrait(sf::RenderWindow& win, const sf::Font& font,
     float py = 555.f;
 
     sf::RectangleShape bg({pw, ph});
-    bg.setFillColor(sf::Color(15,15,25,220));
+    bg.setFillColor(ui::controlPanel);
     bg.setOutlineColor(sf::Color(80,80,100));
     bg.setOutlineThickness(1);
     bg.setPosition(px, py);
@@ -302,8 +315,8 @@ void drawPhasePortrait(sf::RenderWindow& win, const sf::Font& font,
 
     // Axes
     float cx = px + pw/2.f, cy = py + ph/2.f;
-    sf::Vertex ax[] = {{{px+5, cy}, sf::Color(60,60,80)}, {{px+pw-5, cy}, sf::Color(60,60,80)}};
-    sf::Vertex ay[] = {{{cx, py+5}, sf::Color(60,60,80)}, {{cx, py+ph-5}, sf::Color(60,60,80)}};
+    sf::Vertex ax[] = {{{px+5, cy}, ui::border}, {{px+pw-5, cy}, ui::border}};
+    sf::Vertex ay[] = {{{cx, py+5}, ui::border}, {{cx, py+ph-5}, ui::border}};
     win.draw(ax, 2, sf::Lines);
     win.draw(ay, 2, sf::Lines);
 
@@ -313,12 +326,12 @@ void drawPhasePortrait(sf::RenderWindow& win, const sf::Font& font,
     win.draw(lbl);
 
     sf::Text xl("x", font, 9);
-    xl.setFillColor(sf::Color(164,178,205));
+    xl.setFillColor(ui::secondary);
     xl.setPosition(px+pw-14, cy-12);
     win.draw(xl);
 
     sf::Text yl("v", font, 9);
-    yl.setFillColor(sf::Color(164,178,205));
+    yl.setFillColor(ui::secondary);
     yl.setPosition(cx+3, py+3);
     win.draw(yl);
 
@@ -344,89 +357,33 @@ void drawPhasePortrait(sf::RenderWindow& win, const sf::Font& font,
     }
 }
 
-// ── x(t) mini-graph ───────────────────────────────────────────
-void drawXGraph(sf::RenderWindow& win, const sf::Font& font,
-                const std::deque<float>& x_hist, float x_max_abs) {
-    float gw = 220.f, gh = 90.f;
-    // Position left of phase portrait
-    float gx = 15.f;
-    float gy = 595.f;
+} // namespace
 
-    sf::RectangleShape bg({gw, gh});
-    bg.setFillColor(sf::Color(15,15,25,220));
-    bg.setOutlineColor(sf::Color(80,80,100));
-    bg.setOutlineThickness(1);
-    bg.setPosition(gx, gy);
-    win.draw(bg);
-
-    sf::Text lbl("x(t)  [m]", font, 10);
-    lbl.setFillColor(sf::Color(150,150,170));
-    lbl.setPosition(gx+4, gy+2);
-    win.draw(lbl);
-
-    // Zero line
-    float cy = gy + gh / 2.f;
-    sf::Vertex zl[] = {{{gx+5, cy}, sf::Color(50,50,70)}, {{gx+gw-5, cy}, sf::Color(50,50,70)}};
-    win.draw(zl, 2, sf::Lines);
-
-    if (x_hist.size() < 2 || x_max_abs < 0.001f) return;
-    float pad = 10.f;
-    for (size_t i = 1; i < x_hist.size(); ++i) {
-        float x0 = gx + pad + (float)(i-1) / x_hist.size() * (gw - 2*pad);
-        float x1 = gx + pad + (float)(i)   / x_hist.size() * (gw - 2*pad);
-        float y0 = cy - (x_hist[i-1] / x_max_abs) * (gh/2.f - pad);
-        float y1 = cy - (x_hist[i]   / x_max_abs) * (gh/2.f - pad);
-        float alpha = 80.f + 175.f * i / x_hist.size();
-        sf::Vertex line[] = {
-            {{x0,y0}, sf::Color(100,200,255,(sf::Uint8)alpha)},
-            {{x1,y1}, sf::Color(100,200,255,(sf::Uint8)alpha)}
-        };
-        win.draw(line, 2, sf::Lines);
-    }
-}
-
-// =============================================================
-int main() {
+int run_spring_oscillator_demo(sf::RenderWindow& window, std::string_view topic) {
     const unsigned W = 1280, H = 800;
     ui::Fullscreen fullscreenMode;
-    sf::RenderWindow window(sf::VideoMode(W, H),
-        "MajoranaLab -- Spring Oscillator",
-        sf::Style::Default);
-    window.setFramerateLimit(60);
-
     sf::Font font;
-    if (!font.loadFromFile("assets/fonts/DejaVuSans-Bold.ttf")) {
-        if (!font.loadFromFile("../../assets/fonts/DejaVuSans-Bold.ttf")) {
-            if (!font.loadFromFile("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf")) {
-                if (!font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) {
-                    if (!font.loadFromFile("C:\\Windows\\Fonts\\arial.ttf")) {
-                        if (!font.loadFromFile("/Library/Fonts/Arial.ttf")) {
-                            std::cerr << "ERROR: No fonts found on your system!" << std::endl;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    ui::loadFont(font);
 
 
     // ── Physics state ─────────────────────────────────────────
     float k      = 20.f;  // N/m
     float mass   = 1.0f;  // kg
-    float b_damp = 0.1f;  // N*s/m (very light damping)
+    double b_damp = 0.1f;  // N*s/m (very light damping)
     float x0     = 1.5f;  // m initial displacement
 
-    float x = 0.f, v = 0.f;
-    float t_sim = 0.f;
+    double x = x0, v = 0;
+    double t_sim = 0;
+    if (topic == "shm_intro" || topic == "spring_hooke") b_damp = 0;
     bool launched = false;
 
-    std::deque<float>         x_hist;
+    std::vector<sf::Vector2f> x_hist;
     std::deque<sf::Vector2f>  phase_hist;
     float x_max_abs = 0.01f;
     float v_max_abs = 0.01f;
 
     auto resetSim = [&]() {
-        x = 0.f; v = 0.f; t_sim = 0.f; launched = false;
+        x = x0; v = 0.f; t_sim = 0.f; launched = false;
         x_hist.clear(); phase_hist.clear();
         x_max_abs = 0.01f; v_max_abs = 0.01f;
     };
@@ -448,6 +405,15 @@ int main() {
 
     bool showGuide = false;
     sf::Clock clock;
+    ui::Playback playback;
+
+    auto preset = [&](int index) {
+        k = 16; mass = 1; x0 = 1.5f;
+        b_damp = index == 0 ? 0 : (index == 1 ? 8 : 12);
+        resetSim();
+        launched = true;
+    };
+
 
     while (window.isOpen()) {
         sf::Event ev;
@@ -459,7 +425,11 @@ int main() {
             }
             if (showGuide && ev.type == sf::Event::KeyPressed && ev.key.code != sf::Keyboard::Escape)
                 continue;
-            if (ev.type == sf::Event::Closed) return 0;
+            if (ev.type == sf::Event::Closed) {
+                window.close();
+                return 0;
+            }
+            if (ev.type == sf::Event::KeyPressed && playback.handle(ev.key.code, preset)) continue;
             if (ev.type == sf::Event::KeyPressed) {
                 switch (ev.key.code) {
                     case sf::Keyboard::Escape: return 0;
@@ -487,9 +457,12 @@ int main() {
                         if (ev.key.shift) mass = std::max(mass - 0.1f, 0.1f);
                         else              mass = std::min(mass + 0.1f, 10.f);
                         resetSim(); break;
+                    case sf::Keyboard::C:
+                        b_damp = 2. * std::sqrt(double(k) * mass);
+                        resetSim(); break;
                     case sf::Keyboard::D:
-                        if (ev.key.shift) b_damp = std::max(b_damp - 0.05f, 0.f);
-                        else              b_damp = std::min(b_damp + 0.05f, 20.f);
+                        if (ev.key.shift) b_damp = std::max(b_damp - 0.05, 0.);
+                        else              b_damp = std::min(b_damp + 0.05, 20.);
                         resetSim(); break;
                     case sf::Keyboard::F11:
                         fullscreenMode.toggle(window, "MajoranaLab -- Spring Oscillator");
@@ -504,39 +477,25 @@ int main() {
         }
 
 
-        float dt = clock.restart().asSeconds();
-        dt = std::min(dt, 0.05f);
-
-        // ── Physics (RK4) ─────────────────────────────────────
-        if (launched) {
-            const int SUB = 16;
-            float sdt = dt / SUB;
-            for (int s = 0; s < SUB; ++s) {
-                // dx/dt = v
-                // dv/dt = (-k*x - b*v) / m
-                auto dv = [&](float xi, float vi) {
-                    return (-k * xi - b_damp * vi) / mass;
-                };
-                // RK4
-                float k1x = v,             k1v = dv(x, v);
-                float k2x = v+sdt/2*k1v,   k2v = dv(x+sdt/2*k1x, v+sdt/2*k1v);
-                float k3x = v+sdt/2*k2v,   k3v = dv(x+sdt/2*k2x, v+sdt/2*k2v);
-                float k4x = v+sdt*k3v,     k4v = dv(x+sdt*k3x,   v+sdt*k3v);
-                x += sdt/6.f * (k1x + 2*k2x + 2*k3x + k4x);
-                v += sdt/6.f * (k1v + 2*k2v + 2*k3v + k4v);
-            }
+        if (playback.stepping) {
+            if (!launched) x = x0;
+            launched = true;
+        }
+        const double dt = playback.tick(clock);
+        if (launched && dt > 0) {
+            spring::advance(x, v, k, mass, b_damp, dt);
             t_sim += dt;
 
-            x_hist.push_back(x);
-            if (x_hist.size() > 400) x_hist.pop_front();
-            phase_hist.push_back({x, v});
+            x_hist.emplace_back(t_sim, x);
+            if (x_hist.size() > 400) x_hist.erase(x_hist.begin());
+            phase_hist.emplace_back(x,v);
             if (phase_hist.size() > 600) phase_hist.pop_front();
-            x_max_abs = std::max(x_max_abs, std::abs(x));
-            v_max_abs = std::max(v_max_abs, std::abs(v));
+            x_max_abs = std::max(x_max_abs, float(std::abs(x)));
+            v_max_abs = std::max(v_max_abs, float(std::abs(v)));
         }
 
         // ── Draw ──────────────────────────────────────────────
-        window.clear(sf::Color(10, 10, 18));
+        window.clear(ui::background);
         ui::Layout layout(window, {300, 80, 600, 450}, {340, 690}, {470, 780});
 
         float disp_x = launched ? x : x0;
@@ -572,13 +531,13 @@ int main() {
 
         // Equilibrium marker
         sf::Vertex eq_mark[] = {
-            {{eq_x, mass_y - 60.f}, sf::Color(60,60,80)},
-            {{eq_x, mass_y + 60.f}, sf::Color(60,60,80)}
+            {{eq_x, mass_y - 60.f}, ui::border},
+            {{eq_x, mass_y + 60.f}, ui::border}
         };
         window.draw(eq_mark, 2, sf::Lines);
         {
             sf::Text em("x=0", font, 10);
-            em.setFillColor(sf::Color(60,60,80));
+            em.setFillColor(ui::border);
             em.setPosition(eq_x + 3, mass_y - 58.f);
             window.draw(em);
         }
@@ -603,7 +562,7 @@ int main() {
 
         // Hooke force arrow (on mass, toward eq)
         float F_spring = static_cast<float>(spring::force1D(k, disp_x));
-        float F_draw   = -F_spring * px_per_m * 0.3f; // direction toward eq
+        float F_draw   = F_spring * (130.f / (k*x0));
         drawArrow(window,
                   {mass_screen_x + (F_draw > 0 ? mass_hw : -mass_hw), mass_y},
                   {F_draw, 0.f},
@@ -613,7 +572,7 @@ int main() {
         if (launched && std::abs(v) > 0.01f) {
             drawArrow(window,
                       {mass_screen_x, mass_y + mass_hw + 6.f},
-                      {v * px_per_m * 0.3f, 0.f},
+                      {static_cast<float>(v * 85. / (x0*std::sqrt(k/mass))), 0.f},
                       sf::Color(80, 220, 120));
         }
 
@@ -622,7 +581,7 @@ int main() {
         block.setOrigin(mass_hw, mass_hw);
         block.setPosition(mass_screen_x, mass_y);
         // Colour based on speed
-        float spd_norm = std::min(std::abs(v) / 5.f, 1.f);
+        float spd_norm = std::min(std::abs(v) / 5., 1.);
         block.setFillColor(sf::Color(
             (sf::Uint8)(60  + spd_norm*80),
             (sf::Uint8)(100 + spd_norm*40),
@@ -652,7 +611,7 @@ int main() {
             layout.showControls();
             float lx = 15.f, ly = 595.f;
             sf::RectangleShape lb({200.f, 72.f});
-            lb.setFillColor(sf::Color(15,15,25,210));
+            lb.setFillColor(ui::controlPanel);
             lb.setOutlineColor(sf::Color(80,80,100));
             lb.setOutlineThickness(1);
             lb.setPosition(lx, ly);
@@ -673,10 +632,11 @@ int main() {
         drawHUD(window, font, k, mass, b_damp, x, v, t_sim, launched,
                 x0, std::sqrt(k/mass));
         layout.showDetails();
-        drawAnalytics(window, font, k, mass, b_damp, x, v, x0, t_sim, launched);
+        drawAnalytics(window, font, k, mass, b_damp, x, v, x0, t_sim);
 
-        drawXGraph(window, font, x_hist, x_max_abs);
+        ui::plot(window,font,{15,568,225,172},"Displacement","s","m",{{x_hist,ui::accent}});
         drawPhasePortrait(window, font, phase_hist, x_max_abs, v_max_abs);
+        playback.bar(window, font, !topic.empty());
         window.display();
     }
     return 0;
