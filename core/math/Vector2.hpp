@@ -1,6 +1,6 @@
 #pragma once
 // ─────────────────────────────────────────────────────────────
-//  MajoranaLab :: core/math/Vec2.hpp
+//  MajoranaLab :: core/math/Vector2.hpp
 //  Two-dimensional floating-point vector (double precision)
 // ─────────────────────────────────────────────────────────────
 
@@ -39,20 +39,20 @@ struct Vec2 {
     constexpr double dot(const Vec2& v) const { return x * v.x + y * v.y; }
 
     // ── Cross Product (z-component) ──────────────────────────
-    //  |A×B| = Ax·By - Ay·Bx (scalar in 2D, representing z-direction)
+    //  (A×B)z = Ax·By - Ay·Bx (scalar in 2D, representing z-direction)
     constexpr double cross(const Vec2& v) const { return x * v.y - y * v.x; }
 
     // ── Magnitude (Length) ───────────────────────────────────
     //  |A| = sqrt(Ax² + Ay²) Pythagorean Theorem
-    double magnitude()  const { return std::sqrt(x * x + y * y); }
+    double magnitude()  const { return std::hypot(x, y); }
     constexpr double magnitudeSquared() const { return x * x + y * y; }
 
     // ── Unit Vector (Normalized) ─────────────────────────────
     //  Â = A / |A|
     Vec2 normalized() const {
         double mag = magnitude();
-        if (mag < 1e-12)
-            throw std::runtime_error("Vec2::normalized() — Null vector");
+        if (!std::isfinite(mag) || mag == 0.0)
+            throw std::runtime_error("Vec2::normalized() — Zero or non-finite vector");
         return {x / mag, y / mag};
     }
 
@@ -69,10 +69,8 @@ struct Vec2 {
     // ── Projection onto vector u ─────────────────────────────
     //  proj_u(A) = (A·u / |u|²) · u
     Vec2 projectedOnto(const Vec2& u) const {
-        double denom = u.magnitudeSquared();
-        if (denom < 1e-12)
-            throw std::runtime_error("Vec2::projectedOnto() — Null vector");
-        return u * (dot(u) / denom);
+        const auto axis = u.normalized();
+        return axis * dot(axis);
     }
 
     // ── Distance between two points ──────────────────────────

@@ -13,6 +13,8 @@
 // =============================================================
 
 #include "../math/Vector2.hpp"
+#include <limits>
+#include <stdexcept>
 #include <string>
 
 namespace majorana {
@@ -34,7 +36,10 @@ public:
         , velocity(velocity)
         , acceleration(acceleration)
         , mass(mass)
-    {}
+    {
+        if (!std::isfinite(mass) || mass <= 0.0)
+            throw std::domain_error("Particle: mass must be finite and positive");
+    }
 
     // ── Kinematics ───────────────────────────────────────────
 
@@ -51,9 +56,9 @@ public:
     }
 
     // Tangential acceleration: component along velocity (changes speed)
+    //   The Frenet frame is undefined at rest (direction() throws).
     //   aₜ = (a · v̂) = a·v / |v|
     double tangentialAcceleration() const {
-        if (speed() < 1e-12) return 0.0;
         return acceleration.dot(direction());
     }
 
@@ -61,17 +66,15 @@ public:
     //   aₙ = sqrt(|a|² - aₜ²)
     //   Also: aₙ = v²/R  where R = radius of curvature
     double normalAcceleration() const {
-        double at = tangentialAcceleration();
-        double a2 = acceleration.magnitudeSquared();
-        double an2 = a2 - at * at;
-        return an2 > 0.0 ? std::sqrt(an2) : 0.0;
+        // A cross product avoids cancellation for nearly parallel vectors.
+        return std::abs(direction().cross(acceleration));
     }
 
     // Radius of curvature of the trajectory at current state
     //   R = v² / aₙ
     double radiusOfCurvature() const {
         double an = normalAcceleration();
-        if (an < 1e-12) return std::numeric_limits<double>::infinity();
+        if (an == 0.0) return std::numeric_limits<double>::infinity();
         return velocity.magnitudeSquared() / an;
     }
 

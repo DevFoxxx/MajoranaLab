@@ -19,6 +19,7 @@
 #include "Force.hpp"
 #include <stdexcept>
 #include <cmath>
+#include <algorithm>
 #include <numbers>
 
 namespace majorana {
@@ -41,14 +42,14 @@ constexpr double G_SUN     = 274.0;
 //  Returns weight as a Force (with type = Weight).
 // =============================================================
 inline Force weight(double mass, double g = G_EARTH) {
-    if (mass < 0.0)
-        throw std::domain_error("mass must be non-negative");
+    if (!(mass >= 0 && g >= 0 && std::isfinite(mass) && std::isfinite(g)))
+        throw std::domain_error("Expected finite nonnegative mass and gravity");
     return Force({ 0.0, -mass * g }, ForceType::Weight, "W");
 }
 
 // Weight magnitude only (scalar)
 inline double weightMagnitude(double mass, double g = G_EARTH) {
-    return mass * g;
+    return -weight(mass, g).vector.y;
 }
 
 // =============================================================
@@ -65,14 +66,16 @@ inline double weightMagnitude(double mass, double g = G_EARTH) {
 // =============================================================
 inline Force normalForceFlat(double mass, double g = G_EARTH,
                               double ay = 0.0) {
-    double N = mass * (g + ay);
+    if (!std::isfinite(ay)) throw std::domain_error("Invalid elevator acceleration");
+    // Contact is unilateral. A faster downward acceleration separates the floor.
+    double N = std::max(0.0, weightMagnitude(mass, g) + mass * ay);
     return Force({ 0.0, N }, ForceType::Normal, "N");
 }
 
 // Apparent weight (magnitude of normal force) in an elevator
 inline double apparentWeight(double mass, double ay,
                              double g = G_EARTH) {
-    return mass * (g + ay);
+    return normalForceFlat(mass, g, ay).vector.y;
 }
 
 // =============================================================

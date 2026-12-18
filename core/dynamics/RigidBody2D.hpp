@@ -18,7 +18,7 @@
 // =============================================================
 
 #include "../math/Vector2.hpp"
-#include "../kinematics/Particle.hpp"
+#include "../kinematics/Integrator.hpp"
 #include "Force.hpp"
 #include "NewtonLaws.hpp"
 #include <algorithm>
@@ -50,7 +50,7 @@ struct RigidBody2D {
         : mass(m), position(pos), velocity(vel),
           acceleration(Vec2::zero()), name(std::move(nm))
     {
-        if (m <= 0.0)
+        if (!std::isfinite(m) || m <= 0.0)
             throw std::domain_error("RigidBody2D: mass must be positive");
     }
 
@@ -92,13 +92,15 @@ struct RigidBody2D {
     //   by converting to Particle first (see toParticle()).
     //
     void stepEuler(double dt) {
+        checkTimeStep(dt);
         updateAcceleration();
-        velocity  = velocity  + acceleration * dt;
         position  = position  + velocity * dt;
+        velocity  = velocity  + acceleration * dt;
     }
 
     // Symplectic Euler (better energy conservation)
     void stepSymplectic(double dt) {
+        checkTimeStep(dt);
         updateAcceleration();
         velocity = velocity + acceleration * dt;
         position = position + velocity * dt;   // uses updated v

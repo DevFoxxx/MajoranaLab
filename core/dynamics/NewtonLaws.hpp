@@ -49,7 +49,7 @@ inline bool isInertial(const std::vector<Force>& forces,
 
 // Acceleration from net force and mass
 inline Vec2 acceleration(Vec2 netF, double mass) {
-    if (mass <= 0.0)
+    if (!(mass > 0.0 && std::isfinite(mass)))
         throw std::domain_error("mass must be positive");
     return netF * (1.0 / mass);
 }
@@ -127,7 +127,7 @@ inline Vec2 impulse(Vec2 force, double dt) {
 // starting at velocity v0:
 //   v_f = v_i + J/m
 inline Vec2 velocityAfterImpulse(Vec2 v0, Vec2 J, double mass) {
-    if (mass <= 0.0)
+    if (!(mass > 0.0 && std::isfinite(mass)))
         throw std::domain_error("mass must be positive");
     return v0 + J * (1.0 / mass);
 }
@@ -139,7 +139,7 @@ inline Vec2 requiredImpulse(double mass, Vec2 v_initial, Vec2 v_final) {
 
 // Average force from impulse over time Δt
 inline Vec2 averageForce(Vec2 J, double dt) {
-    if (dt <= 0.0)
+    if (!(dt > 0.0 && std::isfinite(dt)))
         throw std::domain_error("dt must be positive");
     return J * (1.0 / dt);
 }

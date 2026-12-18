@@ -8,8 +8,8 @@
 //
 //  Supported methods:
 //    - Euler          (1st order, simple, accumulates error)
-//    - Symplectic Euler (energy-conserving, better for physics)
-//    - RK4            (4th order Runge-Kutta, most accurate)
+//    - Symplectic Euler (first order, symplectic for position forces)
+//    - RK4            (4th order Runge-Kutta)
 //
 //  Theory:
 //    The equations of motion are:
@@ -24,6 +24,11 @@
 
 namespace majorana {
 
+inline void checkTimeStep(double dt) {
+    if (!std::isfinite(dt) || dt < 0)
+        throw std::domain_error("Time step must be finite and nonnegative");
+}
+
 // ── Euler (explicit, 1st order) ───────────────────────────────
 //
 //  v(t+dt) = v(t) + a(t) · dt
@@ -33,6 +38,7 @@ namespace majorana {
 //  Use only for short simulations or learning purposes.
 //
 inline void integrateEuler(Particle& p, double dt) {
+    checkTimeStep(dt);
     p.position = p.position + p.velocity     * dt;
     p.velocity = p.velocity + p.acceleration * dt;
 }
@@ -42,11 +48,12 @@ inline void integrateEuler(Particle& p, double dt) {
 //  v(t+dt) = v(t) + a(t) · dt
 //  r(t+dt) = r(t) + v(t+dt) · dt    ← uses v at END of step
 //
-//  Preserves the symplectic structure of Hamiltonian mechanics.
-//  Same cost as Euler but conserves energy much better.
-//  Recommended default for real-time simulations.
+//  For a position-dependent force, recompute acceleration at the
+//  start of each step. This map preserves phase-space area, but
+//  energy is not exactly conserved.
 //
 inline void integrateSymplecticEuler(Particle& p, double dt) {
+    checkTimeStep(dt);
     p.velocity = p.velocity + p.acceleration * dt;
     p.position = p.position + p.velocity     * dt;
 }
@@ -56,39 +63,36 @@ inline void integrateSymplecticEuler(Particle& p, double dt) {
 //  Evaluates the derivative at 4 points within the step
 //  and combines them with weights (1/6, 1/3, 1/3, 1/6).
 //
-//  k1 = f(t,        y       )
-//  k2 = f(t + dt/2, y + k1/2)
-//  k3 = f(t + dt/2, y + k2/2)
-//  k4 = f(t + dt,   y + k3  )
-//  y(t+dt) = y(t) + dt/6 · (k1 + 2k2 + 2k3 + k4)
+//  The callback returns acceleration at (time, position, velocity).
+//  This is an explicit, fourth-order method, not a symplectic scheme.
 //
-//  Most accurate. Use when precision matters more than speed
-//  (e.g. orbit simulation, chaos studies).
-//
-//  Note: requires acceleration to be constant over the step.
-//  For force-dependent acceleration, pass an accelFn callback.
-//
+template <class Acceleration>
+void integrateRK4(Particle& p, double dt, double time, Acceleration acceleration) {
+    checkTimeStep(dt);
+    if (!std::isfinite(time))
+        throw std::domain_error("RK4: expected finite time");
+    const auto r = p.position;
+    const auto v = p.velocity;
+    const auto half = dt * 0.5;
+    const auto a1 = acceleration(time, r, v);
+    const auto v2 = v + a1 * half;
+    const auto a2 = acceleration(time + half, r + v * half, v2);
+    const auto v3 = v + a2 * half;
+    const auto a3 = acceleration(time + half, r + v2 * half, v3);
+    const auto v4 = v + a3 * dt;
+    const auto a4 = acceleration(time + dt, r + v3 * dt, v4);
+    const auto nextPosition = r + (v + 2.0 * (v2 + v3) + v4) * (dt / 6.0);
+    const auto nextVelocity = v + (a1 + 2.0 * (a2 + a3) + a4) * (dt / 6.0);
+    p.acceleration = acceleration(time + dt, nextPosition, nextVelocity);
+    p.position = nextPosition;
+    p.velocity = nextVelocity;
+}
+
+// Constant acceleration reduces RK4 to the exact quadratic update.
 inline void integrateRK4(Particle& p, double dt) {
-    // Simplified RK4 assuming a = const over the step
-    // (equivalent to exact integration for constant acceleration)
-    Vec2 r0 = p.position;
-    Vec2 v0 = p.velocity;
-    Vec2 a0 = p.acceleration;
-
-    Vec2 k1v = a0;
-    Vec2 k1r = v0;
-
-    Vec2 k2v = a0;
-    Vec2 k2r = v0 + k1v * (dt * 0.5);
-
-    Vec2 k3v = a0;
-    Vec2 k3r = v0 + k2v * (dt * 0.5);
-
-    Vec2 k4v = a0;
-    Vec2 k4r = v0 + k3v * dt;
-
-    p.velocity = v0 + (k1v + k2v * 2.0 + k3v * 2.0 + k4v) * (dt / 6.0);
-    p.position = r0 + (k1r + k2r * 2.0 + k3r * 2.0 + k4r) * (dt / 6.0);
+    checkTimeStep(dt);
+    p.position += (p.velocity + p.acceleration * (0.5 * dt)) * dt;
+    p.velocity += p.acceleration * dt;
 }
 
 // ── Integration method selector ───────────────────────────────

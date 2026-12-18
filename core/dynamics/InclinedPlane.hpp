@@ -19,7 +19,6 @@
 //    2. With kinetic friction        (body sliding)
 //    3. With static friction         (body at rest or on verge)
 //    4. Body pushed uphill
-//    5. Block + string over pulley   (Atwood variant)
 // =============================================================
 
 #include "../math/Vector2.hpp"
@@ -27,6 +26,7 @@
 #include "Weight.hpp"
 #include "Friction.hpp"
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -87,7 +87,7 @@ inline double maxStaticFriction(double mass, double theta,
 //    i.e.  tan(θ) ≤ μs
 // =============================================================
 inline bool isInEquilibrium(double theta, double mu_s) {
-    return std::tan(theta) <= mu_s;
+    return !friction::willSlide(theta, mu_s);
 }
 
 // =============================================================
@@ -110,6 +110,9 @@ inline bool isInEquilibrium(double theta, double mu_s) {
 // Acceleration sliding DOWN the slope
 inline double accelerationDown(double g, double theta,
                                 double mu_k = 0.0) {
+    if (!(g >= 0 && std::isfinite(g) && mu_k >= 0 && std::isfinite(mu_k)
+          && theta >= 0 && theta <= std::numbers::pi / 2))
+        throw std::domain_error("Invalid incline parameters");
     return g * (std::sin(theta) - mu_k * std::cos(theta));
 }
 
@@ -118,7 +121,10 @@ inline double accelerationDown(double g, double theta,
 inline double accelerationUp(double g, double theta,
                               double mu_k = 0.0) {
     // Both gravity component AND friction oppose upward motion
-    return -(g * (std::sin(theta) + mu_k * std::cos(theta)));
+    if (!(g >= 0 && std::isfinite(g) && mu_k >= 0 && std::isfinite(mu_k)
+          && theta >= 0 && theta <= std::numbers::pi / 2))
+        throw std::domain_error("Invalid incline parameters");
+    return g * (std::sin(theta) + mu_k * std::cos(theta));
 }
 
 // Net force along slope (positive = downhill)
@@ -152,14 +158,12 @@ inline std::vector<Force> forceBreakdown(double mass, double theta,
     ));
 
     // 3. Friction (along slope, opposing motion)
-    if (sliding && mu_k > 0.0) {
-        double fk = mu_k * N;
-        // Opposes downhill motion → friction points uphill = (-cos θ, sin θ) ... wait:
-        // Slope direction downhill (unit): (cos θ, -sin θ) in world frame
-        // Friction opposes motion → uphill: (-cos θ, sin θ)
+    // The static branch assumes the surface can support equilibrium.
+    if (!sliding || mu_k > 0.0) {
+        double f = sliding ? mu_k * N : drivingForce(mass, theta, g);
         result.push_back(Force(
-            { -std::cos(theta) * fk, std::sin(theta) * fk },
-            ForceType::Friction, "fk"
+            { std::cos(theta) * f, std::sin(theta) * f },
+            ForceType::Friction, sliding ? "fk" : "fs"
         ));
     }
 
@@ -183,6 +187,8 @@ inline double angleOfRepose(double mu_s) {
 // =============================================================
 inline double velocityAtBottom(double slopeLength, double g,
                                 double theta, double mu_k = 0.0) {
+    if (!(slopeLength >= 0 && std::isfinite(slopeLength)))
+        throw std::domain_error("Expected a finite nonnegative distance");
     double a = accelerationDown(g, theta, mu_k);
     if (a <= 0.0) return 0.0;   // won't reach bottom
     return std::sqrt(2.0 * a * slopeLength);
@@ -192,8 +198,11 @@ inline double velocityAtBottom(double slopeLength, double g,
 //   d = ½·a·t²  → t = sqrt(2d/a)
 inline double timeToSlideDown(double slopeLength, double g,
                                double theta, double mu_k = 0.0) {
+    if (!(slopeLength >= 0 && std::isfinite(slopeLength)))
+        throw std::domain_error("Expected a finite nonnegative distance");
     double a = accelerationDown(g, theta, mu_k);
-    if (a <= 0.0) return 0.0;
+    if (slopeLength == 0) return 0.0;
+    if (a <= 0.0) return std::numeric_limits<double>::infinity();
     return std::sqrt(2.0 * slopeLength / a);
 }
 

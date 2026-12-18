@@ -11,7 +11,7 @@
 //  Key facts:
 //    - fs_max = μs · N   is the MAXIMUM static friction
 //    - Once the body starts moving, friction becomes fk = μk · N
-//    - Always: μk < μs  (harder to start than to keep moving)
+//    - Many dry contacts have μk ≤ μs. Both coefficients are empirical.
 //    - Direction: always opposes relative motion (or tendency of motion)
 //
 //  Angle of repose: the maximum angle of inclination before
@@ -39,7 +39,7 @@ namespace friction {
 
 // Kinetic friction magnitude
 inline double kineticMagnitude(double mu_k, double N) {
-    if (mu_k < 0.0 || N < 0.0)
+    if (!(mu_k >= 0.0 && N >= 0.0) || !std::isfinite(mu_k) || !std::isfinite(N))
         throw std::domain_error("mu_k and N must be non-negative");
     return mu_k * N;
 }
@@ -49,7 +49,8 @@ inline double kineticMagnitude(double mu_k, double N) {
 inline Force kineticForce(double mu_k, double N, Vec2 velocity_dir) {
     double fk = kineticMagnitude(mu_k, N);
     // Friction opposes motion → multiply by -velocity_dir
-    return Force(velocity_dir * (-fk), ForceType::Friction, "fk");
+    if (fk == 0) return Force(Vec2::zero(), ForceType::Friction, "fk");
+    return Force(velocity_dir.normalized() * (-fk), ForceType::Friction, "fk");
 }
 
 // Kinetic friction on a horizontal surface (1D, rightward = positive)
@@ -76,7 +77,7 @@ inline double kineticFriction1D(double mu_k, double N,
 
 // Maximum static friction magnitude
 inline double staticMaxMagnitude(double mu_s, double N) {
-    if (mu_s < 0.0 || N < 0.0)
+    if (!(mu_s >= 0.0 && N >= 0.0) || !std::isfinite(mu_s) || !std::isfinite(N))
         throw std::domain_error("mu_s and N must be non-negative");
     return mu_s * N;
 }
@@ -128,7 +129,9 @@ inline double slopeNetForce(double mass, double g, double theta,
 
 // Will the body slide? (static friction threshold)
 inline bool willSlide(double theta, double mu_s) {
-    return std::tan(theta) > mu_s;
+    if (!(mu_s >= 0 && std::isfinite(mu_s) && theta >= 0 && theta <= std::numbers::pi / 2))
+        throw std::domain_error("Invalid static coefficient or slope angle");
+    return theta > std::atan(mu_s);
 }
 
 // =============================================================
@@ -138,11 +141,11 @@ inline bool willSlide(double theta, double mu_s) {
 //    tan(θ_max) = μs
 //    θ_max = arctan(μs)
 //
-//  For θ < θ_max → body stays at rest (static friction)
-//  For θ ≥ θ_max → body slides (kinetic friction takes over)
+//  For θ ≤ θ_max → body stays at rest (static friction)
+//  For θ > θ_max → body slides (kinetic friction takes over)
 // =============================================================
 inline double angleOfRepose(double mu_s) {
-    if (mu_s < 0.0)
+    if (!(mu_s >= 0.0 && std::isfinite(mu_s)))
         throw std::domain_error("mu_s must be non-negative");
     return std::atan(mu_s);
 }

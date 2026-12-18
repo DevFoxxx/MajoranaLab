@@ -208,3 +208,99 @@ TEST(Integrator, ProjectileNumericalVsAnalytical) {
     EXPECT_NEAR(p.position.x, analytical.x, EPS_SIM);
     EXPECT_NEAR(p.position.y, analytical.y, EPS_SIM);
 }
+TEST(PlaneMotion, InverseProblemsRejectDegenerateInputs) {
+    EXPECT_THROW(urm::timeToReachX(1., 0., 2.), std::domain_error);
+    EXPECT_THROW(uam::timeToSpeed(1., 0., 2.), std::domain_error);
+    EXPECT_THROW(uam::fallTime(-1., 0., 9.81), std::domain_error);
+    EXPECT_THROW(ucm::period(0.), std::domain_error);
+    EXPECT_THROW(ucm::omegaFromPeriod(-1.), std::domain_error);
+    EXPECT_THROW(ucm::speed(-1., 2.), std::domain_error);
+    EXPECT_THROW(projectile::range(20., 0.5, 0.), std::domain_error);
+    EXPECT_THROW(projectile::makeParticle({}, 20., 0.5, 0.), std::domain_error);
+}
+
+TEST(UAM, ImpactTimeReturnsExactGroundCrossing) {
+    for (double g : {0.1, 1.62, 9.81, 274., 1e12}) {
+        for (double v0 : {-3., 0., 100.}) {
+            double t = uam::fallTime(130., v0, g);
+            EXPECT_GT(t, 0.);
+            EXPECT_NEAR(v0*t + g*t*t/2, 130., EPS);
+            double impact = v0 + g*t;
+            EXPECT_NEAR(impact, std::sqrt(uam::speedSquared(v0, g, 130.)), impact * 1e-12);
+        }
+    }
+    EXPECT_NEAR(uam::fallTime(1., 1e10, 9.81), 1e-10, 1e-19);
+}
+
+TEST(UCM, ClockwiseAngularVelocityKeepsPositiveSpeedAndPeriod) {
+    EXPECT_DOUBLE_EQ(ucm::speed(5., -4.), 20.);
+    EXPECT_DOUBLE_EQ(ucm::frequency(-4.), ucm::frequency(4.));
+    EXPECT_DOUBLE_EQ(ucm::period(-4.), ucm::period(4.));
+    EXPECT_EQ(ucm::velocity(5., -4., 0., 0.), Vec2(0., -20.));
+}
+
+TEST(UACM, PhaseConsistentAcrossTimePartitions) {
+    double omega = 1., theta = .1;
+    for (double h : {.01, .05, .94}) {
+        theta = uacm::theta(theta, omega, 2., h);
+        omega = uacm::omega(omega, 2., h);
+    }
+    EXPECT_NEAR(theta, 2.1, EPS);
+    EXPECT_NEAR(omega, 3., EPS);
+}
+
+TEST(Particle, NormalComponentSurvivesLargeParallelAcceleration) {
+    Particle p(1., {}, {1., 0.}, {1e16, .01});
+    EXPECT_DOUBLE_EQ(p.normalAcceleration(), .01);
+    p.velocity = {};
+    EXPECT_THROW(p.normalAcceleration(), std::runtime_error);
+    EXPECT_THROW(p.radiusOfCurvature(), std::runtime_error);
+}
+
+TEST(Vec2, ScaleInvariantDirectionAndProjection) {
+    for (double scale : {1e-240, 1., 1e240}) {
+        Vec2 axis{3*scale, 4*scale};
+        EXPECT_NEAR(axis.normalized().x, .6, EPS);
+        EXPECT_NEAR(Vec2(5., 0.).projectedOnto(axis).y, 2.4, EPS);
+    }
+}
+
+TEST(Integrator, BallisticGlobalErrorHasPredictedSignAndRate) {
+    constexpr double g = 9.81;
+    const auto initial = projectile::makeParticle({}, 25., .3);
+    const auto exact = projectile::position({}, 25., .3, 1.);
+    for (double h : {.1, .05, .01}) {
+        auto forward = initial, symplectic = initial, rk4 = initial;
+        for (int i = 0; i < std::lround(1./h); ++i) {
+            integrateEuler(forward, h);
+            integrateSymplecticEuler(symplectic, h);
+            integrateRK4(rk4, h);
+        }
+        EXPECT_NEAR(forward.position.y - exact.y, g*h/2, EPS);
+        EXPECT_NEAR(symplectic.position.y - exact.y, -g*h/2, EPS);
+        EXPECT_NEAR(rk4.position.distanceTo(exact), 0., EPS);
+    }
+}
+
+TEST(Integrator, RK4OscillatorConvergesAtFourthOrder) {
+    auto error = [](int steps) {
+        Particle p(1., {1., 0.});
+        const double h = 1./steps;
+        for (int i = 0; i < steps; ++i)
+            integrateRK4(p, h, i*h, [](double, Vec2 r, Vec2) { return -r; });
+        EXPECT_EQ(p.acceleration, -p.position);
+        return std::hypot(p.position.x - std::cos(1.), p.velocity.x + std::sin(1.));
+    };
+    EXPECT_NEAR(error(8) / error(16), 16., .05);
+}
+
+TEST(Integrator, RK4TimedDragAndRejectedStep) {
+    Particle p;
+    // v' = t - v, v(0) = 0, v(t) = t - 1 + exp(-t).
+    for (int i = 0; i < 100; ++i)
+        integrateRK4(p, .01, i*.01, [](double t, Vec2, Vec2 v) { return Vec2{t-v.x, 0.}; });
+    EXPECT_NEAR(p.velocity.x, std::exp(-1.), EPS);
+    EXPECT_NEAR(p.position.x, .5 - std::exp(-1.), EPS);
+    EXPECT_THROW(integrateEuler(p, -1.), std::domain_error);
+    EXPECT_THROW(integrateRK4(p, std::numeric_limits<double>::infinity()), std::domain_error);
+}

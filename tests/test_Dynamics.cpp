@@ -15,6 +15,8 @@
 #include <cmath>
 #include <numbers>
 #include "core/dynamics/Force.hpp"
+#include "core/dynamics/Cradle.hpp"
+#include "core/dynamics/WorkTrack.hpp"
 #include "core/dynamics/NewtonLaws.hpp"
 #include "core/dynamics/Weight.hpp"
 #include "core/dynamics/Friction.hpp"
@@ -395,4 +397,109 @@ TEST(RigidBody2D, FreeFall_SymplecticEuler) {
         b.stepSymplectic(dt);
     double y_expected = -0.5 * 9.81 * 4.0;
     EXPECT_NEAR(b.position.y, y_expected, 1e-3);
+}
+
+TEST(RigidBody, ExplicitAndSymplecticEulerUseDifferentVelocities) {
+    RigidBody2D a(2, {}, {1, 0});
+    a.addForce(Force(4, 0));
+    auto b = a;
+    a.stepEuler(.5);
+    b.stepSymplectic(.5);
+    EXPECT_EQ(a.position.x, .5);
+    EXPECT_EQ(b.position.x, 1.);
+    EXPECT_EQ(a.velocity.x, b.velocity.x);
+}
+
+TEST(Incline, StaticForcesCancelAndSlidingAgreesWithProjection) {
+    const double theta = .3;
+    auto forces = incline::forceBreakdown(3, theta, .2, 9.81, false);
+    EXPECT_NEAR(netForce(forces).magnitude(), 0, 1e-13);
+    forces = incline::forceBreakdown(3, theta, .2, 9.81, true);
+    EXPECT_NEAR(netForce(forces).magnitude(), 3 * incline::accelerationDown(9.81, theta, .2),
+                1e-13);
+}
+
+TEST(Spring, NumericalSolutionAcrossDampingRegimes) {
+    for (double b : {0., 1., 7.99999, 8., 8.00001, 12., 100.}) {
+        double x = 1, v = 0;
+        for (int i = 1; i <= 200; ++i) {
+            spring::advance(x, v, 16, 1, b, .01);
+            EXPECT_NEAR(x, spring::dampedPosition(1, 16, 1, b, .01 * i), 3e-7);
+            EXPECT_LE(8 * x * x + .5 * v * v, 8 + 1e-12);
+        }
+    }
+    EXPECT_THROW(spring::dampedPosition(1, 0, 1, 1, 1), std::domain_error);
+}
+
+TEST(Cradle, ImpactLawAndEnergyLoss) {
+    for (double e : {0., .8, 1.}) {
+        cradle::Bob a{0, 1}, b{};
+        double p = a.momentum(), energy = a.ke();
+        EXPECT_TRUE(cradle::collide(a, b, e));
+        EXPECT_NEAR(p, a.momentum() + b.momentum(), 1e-14);
+        EXPECT_NEAR(b.omega - a.omega, e, 1e-14);
+        EXPECT_NEAR(energy - a.ke() - b.ke(), 1 - e * e, 1e-14);
+        EXPECT_FALSE(cradle::collide(a, b, e));
+    }
+}
+TEST(Cradle, NonlinearPendulumBoundsEnergyError) {
+    cradle::Bob ball{1, 0};
+    double initial = ball.energy(9.81);
+    for (int i = 0; i < 10000; ++i) {
+        cradle::advance(ball, 9.81, .001);
+        EXPECT_NEAR(ball.energy(9.81) / initial, 1, 2e-6);
+    }
+    EXPECT_THROW(cradle::advance(ball, -1, .1), std::domain_error);
+}
+
+TEST(WorkTrack, ImpulseAndStopWithinStep) {
+    WorkTrack b;
+    b.impulse(10);
+    b.advance(5, 0, 5, 0);
+    EXPECT_DOUBLE_EQ(b.x, 2);
+    EXPECT_EQ(b.v, 0);
+    EXPECT_DOUBLE_EQ(b.frictionWork, -10);
+    EXPECT_DOUBLE_EQ(b.netWork(), 0);
+    b.advance(1, 5, 5, 0);
+    EXPECT_EQ(b.x, 2);
+    EXPECT_EQ(b.v, 0);
+    EXPECT_THROW(b.advance(.1, 0, -1, 0), std::domain_error);
+}
+
+TEST(WorkTrack, ReversalsResolveFrictionAndSpringWork) {
+    WorkTrack b;
+    b.x = 1;
+    // Every half-period reduces amplitude by 2 F_f / k = 0.2 m.
+    const double halfPeriod = std::numbers::pi * std::sqrt(b.mass / 10);
+    b.advance(4 * halfPeriod, 0, 1, 10);
+    EXPECT_NEAR(b.x, .2, 1e-12);
+    b.advance(2 * halfPeriod, 0, 1, 10);
+    EXPECT_NEAR(b.v, 0, 1e-12);
+    EXPECT_NEAR(b.x, 0, 1e-12);
+    EXPECT_NEAR(b.frictionWork, -5, 1e-12);
+    EXPECT_NEAR(b.springWork, 5, 1e-12);
+    b.impulse(-8);
+    b.startMeasurement();
+    b.advance(4.5, 12, 2, 20);
+    EXPECT_NEAR(b.netWork(), b.kinetic() - b.initialK, 1e-11);
+    EXPECT_LE(b.frictionWork, 0);
+}
+
+TEST(Contact, ThresholdAndLossOfSupport) {
+    EXPECT_EQ(gravity::apparentWeight(5, -11), 0);
+    EXPECT_EQ(gravity::normalForceFlat(5, 9.81, -9.81).vector.y, 0);
+    EXPECT_TRUE(incline::isInEquilibrium(std::atan(.4), .4));
+    EXPECT_TRUE(std::isinf(incline::timeToSlideDown(1, 9.81, .1, .4)));
+    EXPECT_THROW(incline::timeToSlideDown(-1, 9.81, .1, .4), std::domain_error);
+    EXPECT_THROW(friction::willSlide(.5, -1), std::domain_error);
+    EXPECT_NEAR(friction::kineticForce(.3, 10, {3, 4}).vector.magnitude(), 3, 1e-14);
+}
+
+TEST(Dynamics, RejectsNonphysicalParameters) {
+    auto nan = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_THROW(RigidBody2D{nan}, std::domain_error);
+    EXPECT_THROW(RigidBody2D(1).stepEuler(-1), std::domain_error);
+    EXPECT_THROW(spring::parallelEquivalent(1, -2), std::domain_error);
+    EXPECT_THROW(spring::angularFrequency(nan, 1), std::domain_error);
+    EXPECT_THROW(friction::kineticMagnitude(nan, 0), std::domain_error);
 }
