@@ -3,7 +3,7 @@
 # A private X server keeps keyboard events away from the user's desktop.
 set -eu
 cd "${1:-build}"
-timeout 90 xvfb-run -a -s '-screen 0 1920x1200x24' bash -eu <<'CHECK'
+timeout 180 xvfb-run -a -s '-screen 0 1920x1200x24' bash -eu <<'CHECK'
 find_window() {
     timeout 5 xdotool search --onlyvisible --sync --limit 1 --name MajoranaLab
 }
@@ -25,14 +25,19 @@ for demo in demos/*/*_demo; do
         sleep 0.2
         check_size "$width" "$height"
     done
-    if [[ $demo != demos/Labs/* ]]; then
-        xdotool key F11
-        sleep 0.5
-        check_size 1920 1200
-        xdotool key F11
-        sleep 0.5
-        check_size 1024 768
-    fi
+    xdotool key p period bracketleft bracketright F2
+    sleep .15
+    xdotool key F2 F2 Right Up m
+    sleep .15
+    xdotool key F1
+    sleep .15
+    xdotool key F1 r
+    xdotool key F11
+    sleep 0.5
+    check_size 1920 1200
+    xdotool key F11
+    sleep 0.5
+    check_size 1024 768
     xdotool key Escape
     wait "$pid"
 done
