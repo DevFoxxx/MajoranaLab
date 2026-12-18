@@ -1,6 +1,7 @@
 #pragma once
 #include "Guide.hpp"
 #include "ModernGuides.hpp"
+#include "ExperimentGuides.hpp"
 
 namespace majorana::study {
 inline constexpr Guide projectile{
@@ -248,9 +249,9 @@ inline constexpr Guide slits{
     "coincides with a diffraction minimum. Q/A adjusts the distance."};
 
 inline constexpr const Guide* all[] = {
-    &projectile, &fall,   &circular,   &accelerated, &incline,    &cradle,
-    &spring,     &work,   &orbits,     &gas,         &flow,       &fields,
-    &maxwell,    &optics, &relativity, &duality,     &schrodinger};
+    &projectile, &fall,    &circular,    &accelerated, &incline,  &cradle,     &spring,
+    &work,       &orbits,  &gas,         &flow,        &fields,   &maxwell,    &optics,
+    &relativity, &duality, &schrodinger, &young,       &foucault, &rutherford, &sternGerlach};
 inline const Guide* find(std::string_view path) {
     auto name = path.substr(path.find_last_of('/') + 1);
     for (auto guide : all)

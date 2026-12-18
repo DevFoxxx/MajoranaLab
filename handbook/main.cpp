@@ -163,15 +163,18 @@ void runMainMenu(const TopicRegistry& reg) {
         };
 
         std::vector<MenuEntry> entries;
+        int firstExtra = -1;
         for (const auto& ch : reg.chapters()) {
             entries.emplace_back(MenuEntry{MenuEntry::Header, ch.title, nullptr});
+            if (ch.extra && firstExtra < 0)
+                firstExtra = static_cast<int>(entries.size());
             for (const auto& t : ch.topics) {
                 std::string lbl = "  " + t.title;
                 if (graphicsAvailable() && !t.demo_binary.empty()) lbl += "  [demo]";
                 entries.emplace_back(MenuEntry{MenuEntry::Topic, lbl, &t});
             }
         }
-        entries.emplace_back(MenuEntry{MenuEntry::Quit, "  X  Quit", nullptr});
+        entries.emplace_back(MenuEntry{MenuEntry::Quit, "  Q  Quit", nullptr});
 
         auto find_selectable = [&](int start, int dir) -> int {
             int n = (int)entries.size();
@@ -203,7 +206,7 @@ void runMainMenu(const TopicRegistry& reg) {
             }
             return vbox({
                 renderHeader(),
-                text(graphicsAvailable() ? "  Arrows  Navigate    Enter  Read    D  Experiment    Q  Quit" : "  Arrows  Navigate    Enter  Read    Q  Quit")
+                text(graphicsAvailable() ? "  Arrows  Navigate    Enter  Read    X  Extra    D  Experiment    Q  Quit" : "  Arrows  Navigate    Enter  Read    X  Extra    Q  Quit")
                     | color(Color::GrayDark),
                 separator(),
                 vbox(lines) | yframe | vscroll_indicator | size(HEIGHT, LESS_THAN, 40),
@@ -213,6 +216,10 @@ void runMainMenu(const TopicRegistry& reg) {
         });
 
         renderer |= CatchEvent([&](Event ev) {
+            if (firstExtra >= 0 && (ev == Event::Character('x') || ev == Event::Character('X'))) {
+                selected = firstExtra;
+                return true;
+            }
             if (ev == Event::ArrowUp) {
                 int ni = find_selectable(selected - 1, -1);
                 if (ni != -1) selected = ni;

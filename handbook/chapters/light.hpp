@@ -24,7 +24,7 @@ inline Chapter electromagnetismChapter() {
             "Subtract the Taylor expansions about x. Even powers cancel, leaving an error "
             "proportional to h² for smooth V. Repeat along y. The approximation breaks down "
             "near a source when h is comparable to the source distance."}},
-          {"magnetostatics", "maxwell"},
+          {"magnetostatics", "maxwell", "rutherford"},
           fields,
           "At 0.30 m from a +2 nC point charge the potential is 59.9 V and the field is 200 V/m "
           "outward. At the midpoint of two opposite charges their potentials cancel, but the "
@@ -157,7 +157,7 @@ inline Chapter lightChapter() {
                {"Near-axis spacing", "Delta y ~ lambda L / d", "m",
                 "Near the center sin(theta) is approximately y/L. Adjacent bright fringes differ "
                 "by one wavelength in path difference."}},
-              {"refraction", "matter_waves"},
+              {"refraction", "young", "matter_waves"},
               demo,
               "With λ = 500 nm, d = 50 µm and L = 1 m the central spacing is 10 mm. A width of 25 "
               "µm places the first diffraction minimum at sin θ = 0.020, suppressing the second "

@@ -164,7 +164,7 @@ inline Chapter quantumChapter() {
             "the factors are adjoints and commute, giving a unitary step in exact arithmetic. "
             "Phase errors remain second order in dt over a fixed interval. Compare against the "
             "exact density as the grid is refined."}},
-          {"schrodinger", "matter_waves"},
+          {"schrodinger", "matter_waves", "stern_gerlach"},
           well,
           "For equal weights of modes 1 and 2 at L = 1 nm, the beat period is about 3.67 fs. After "
           "half a period the density is mirrored about the box center. A norm near one alone "

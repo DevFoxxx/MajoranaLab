@@ -47,11 +47,12 @@ class Reader {
     const TopicRegistry& registry;
     RenderWindow window;
     Font regular, bold;
-    std::vector<const Topic*> topics, results;
+    std::vector<const Topic*> topics, experiments, results;
     std::vector<Link> links;
     ReadingPosition current;
     std::vector<ReadingPosition> history;
-    bool index = true, searching = false;
+    bool index = true, searching = false, extra = false;
+    FloatRect extraButton;
     std::string query;
     float width = 0, height = 0, rail = 0, scale = 1, indexScroll = 0, articleEnd = 0;
     bool reveal = true;
@@ -132,12 +133,19 @@ class Reader {
             choose(*it);
     }
     void filter() {
-        results = query.empty() ? topics : registry.search(query);
+        results = extra ? experiments : query.empty() ? topics : registry.search(query);
         if (!results.empty() &&
             std::find(results.begin(), results.end(), current.topic) == results.end())
             choose(results.front());
         indexScroll = 0;
         reveal = true;
+    }
+    void showIndex(bool onlyExperiments = false) {
+        index = true;
+        extra = onlyExperiments;
+        query.clear();
+        searching = false;
+        filter();
     }
     void openText() {
         if (results.empty())
@@ -145,7 +153,10 @@ class Reader {
         searching = false;
         index = false;
         query.clear();
-        results = topics;
+        if (extra &&
+            std::find(experiments.begin(), experiments.end(), current.topic) == experiments.end())
+            extra = false;
+        results = extra ? experiments : topics;
         reveal = true;
     }
 
@@ -180,7 +191,7 @@ class Reader {
                     continue;
                 if (&ch != previous) {
                     previous = &ch;
-                    auto name = ch.title.substr(8);
+                    auto name = ch.title.starts_with("Chapter ") ? ch.title.substr(8) : ch.title;
                     entries.push_back({y, nullptr, name.substr(0, name.find(':'))});
                     y += chapterHeight;
                 }
@@ -284,8 +295,10 @@ class Reader {
             for (auto& id : t.related)
                 if (auto next = registry.find(id)) {
                     text("→  " + next->title, x, y, span, 17, azure);
-                    links.push_back({{left + x, top + y - current.offset, span, 32},
-                                     [this, next] { choose(next, true); }});
+                    links.push_back({{left + x, top + y - current.offset, span, 32}, [this, next] {
+                                         choose(next, true);
+                                         openText();
+                                     }});
                     y += 34;
                 }
         }
@@ -329,9 +342,14 @@ class Reader {
         text("MajoranaLab", 20, 14, mark - 35, 25, mint);
         text("PHYSICS   /   HANDBOOK", 21, 50, mark - 34, 12, secondary);
         const float button = wide ? 210 : 165;
-        box(mark, 20, width - mark - button - 45, 43, ink);
+        const float extraWidth = wide ? 125 : 90;
+        extraButton = {width - button - extraWidth - 32, 20, extraWidth, 43};
+        box(extraButton.left, 20, extraWidth, 43, extra ? amber : highlight);
+        text(extra ? "X   All" : "X   Extra", extraButton.left + (wide ? 21 : 10), 30,
+             extraWidth - (wide ? 32 : 20), 17, extra ? ink : amber);
+        box(mark, 20, extraButton.left - mark - 12, 43, ink);
         text(searching ? "/  " + query + "|" : "/    Find a topic", mark + 15, 30,
-             width - mark - button - 65, 17, searching ? paper : secondary, false);
+             extraButton.left - mark - 36, 17, searching ? paper : secondary, false);
         const bool enabled = !results.empty() && !current.topic->demo_binary.empty();
         box(width - button - 20, 20, button, 43, enabled ? mint : line);
         text("D    Open lab   →", width - button - 4, 30, button - 28, 17, ink);
@@ -366,12 +384,14 @@ class Reader {
         if (e.type == Event::MouseButtonPressed && e.mouseButton.button == Mouse::Left) {
             float x = e.mouseButton.x / scale, y = e.mouseButton.y / scale;
             if (y < top) {
-                if (x > width - (width >= 1050 ? 230 : 185))
+                if (extraButton.contains(x, y))
+                    showIndex(!extra);
+                else if (x > width - (width >= 1050 ? 230 : 185))
                     laboratory();
                 else {
-                    index = true;
+                    if (!searching || x < (width >= 1050 ? rail : width * .33f))
+                        showIndex();
                     searching = x >= (width >= 1050 ? rail : width * .33f);
-                    reveal = true;
                 }
             } else if (y < height - bottom) {
                 for (auto& link : links)
@@ -392,11 +412,8 @@ class Reader {
             return;
         auto k = e.key.code;
         if (searching) {
-            if (k == K::Escape) {
-                searching = false;
-                query.clear();
-                filter();
-            }
+            if (k == K::Escape)
+                showIndex();
             if (k == K::BackSpace && !query.empty()) {
                 query.pop_back();
                 filter();
@@ -408,15 +425,20 @@ class Reader {
             return;
         }
         switch (k) {
+        case K::X:
+            showIndex(!extra);
+            break;
         case K::Slash:
-            index = searching = true;
-            reveal = true;
+            showIndex();
+            searching = true;
             break;
         case K::Escape:
-            if (!history.empty() && !index) {
+            if (index && extra)
+                showIndex();
+            else if (!history.empty() && !index) {
                 current = history.back();
                 history.pop_back();
-                reveal = true;
+                openText();
             } else if (index)
                 window.close();
             else {
@@ -444,13 +466,13 @@ class Reader {
             break;
         case K::Home:
             if (index)
-                choose(topics.front());
+                choose(results.front());
             else
                 current.offset = 0;
             break;
         case K::End:
             if (index)
-                choose(topics.back());
+                choose(results.back());
             else
                 current.offset = articleEnd;
             break;
@@ -472,8 +494,11 @@ class Reader {
         ui::loadFont(regular, "DejaVuSans.ttf");
         ui::loadFont(bold);
         for (auto& chapter : book.chapters())
-            for (auto& t : chapter.topics)
+            for (auto& t : chapter.topics) {
                 topics.push_back(&t);
+                if (chapter.extra)
+                    experiments.push_back(&t);
+            }
         if (!initial)
             current.topic = topics.front();
         index = !initial;

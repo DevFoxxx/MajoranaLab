@@ -34,6 +34,7 @@ struct Topic {
 struct Chapter {
     std::string title;        
     std::vector<Topic> topics;
+    bool extra = false;
 };
 
 } // namespace majorana::handbook

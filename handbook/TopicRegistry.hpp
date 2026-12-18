@@ -11,6 +11,7 @@
 #include "chapters/labs.hpp"
 #include "chapters/light.hpp"
 #include "chapters/modern.hpp"
+#include "chapters/experiments.hpp"
 #include <vector>
 #include <string>
 #include <algorithm>
@@ -32,6 +33,7 @@ class TopicRegistry {
         chapters_.push_back(lightChapter());
         chapters_.push_back(modernChapter());
         chapters_.push_back(quantumChapter());
+        chapters_.push_back(experimentsChapter());
     }
 
     const std::vector<Chapter>& chapters() const { return chapters_; }
@@ -53,8 +55,9 @@ class TopicRegistry {
         auto q = lower(query);
         std::vector<const Topic*> results;
         for (const auto& ch : chapters_) {
+            const bool chapterMatch = lower(ch.title).find(q) != std::string::npos;
             for (const auto& t : ch.topics) {
-                if (lower(t.id).find(q) != std::string::npos ||
+                if (chapterMatch || lower(t.id).find(q) != std::string::npos ||
                     lower(t.title).find(q) != std::string::npos ||
                     lower(t.summary).find(q) != std::string::npos)
                     results.push_back(&t);

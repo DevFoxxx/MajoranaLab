@@ -80,6 +80,14 @@ struct Canvas {
         sf::Vertex v[] = {{a, color}, {b, color}};
         window.draw(v, 2, sf::Lines);
     }
+    void ring(Point p, float r, Color color) {
+        sf::CircleShape circle(r, 120);
+        circle.setPosition(p.x - r, p.y - r);
+        circle.setFillColor(Color::Transparent);
+        circle.setOutlineColor(color);
+        circle.setOutlineThickness(1.f);
+        window.draw(circle);
+    }
     void dot(Point p, float r, Color color) {
         sf::CircleShape c(r);
         c.setOrigin(r, r);

@@ -355,7 +355,7 @@ inline std::vector<Topic> dynamicsTopics() {
          {"Phase ellipse", "x² + (v/ω₀)² = A²", "m²",
           "Multiply the equation of motion by v and integrate. Constant total energy kA²/2 "
           "defines an ellipse in the x,v plane. At equilibrium all energy is kinetic."}},
-        {"spring_hooke", "uniform_circular_motion", "damped_oscillations"}, oscillator,
+        {"spring_hooke", "uniform_circular_motion", "damped_oscillations", "foucault"}, oscillator,
         "With k = 16 N/m, m = 1 kg, A = 0.50 m and zero damping, T = 1.571 s and E = 2 J. "
         "At a quarter period after release from +A, x = 0 and v = −2 m/s.",
         "OpenStax, University Physics Volume 1, §§15.1–15.3."});
