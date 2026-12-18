@@ -53,16 +53,29 @@ inline Reflectance fresnel(double n1, double n2, double incident) {
     return {power(n1 * ci, n2 * ct), power(n2 * ci, n1 * ct)};
 }
 
-// Equal, in-phase, uniformly illuminated slits in the scalar far-field model.
-// Width zero gives the ideal point-slit limit. All lengths are in metres.
-inline double doubleSlit(double wavelength, double spacing, double angle, double width = 0) {
+struct SlitIllumination {
+    bool first = true, second = true, coherent = true;
+    double phase = 0; // Added phase of the second aperture in radians.
+};
+
+// Scalar far field, referenced to the on-axis intensity with both slits in phase.
+// Closing a slit leaves the incident irradiance at the other slit unchanged.
+inline double slitIntensity(double wavelength, double spacing, double angle, double width,
+                            SlitIllumination light) {
     if (!(wavelength > 0 && spacing > 0 && std::isfinite(wavelength) && std::isfinite(spacing) &&
-          std::isfinite(angle) && width >= 0 && width <= spacing))
+          std::isfinite(angle) && width >= 0 && width <= spacing && std::isfinite(light.phase)))
         throw std::domain_error("Invalid double slit parameters");
     const double phase = std::numbers::pi * std::sin(angle) / wavelength;
-    const double a = std::cos(spacing * phase);
     const double beta = width * phase;
     const double envelope = beta == 0 ? 1 : std::sin(beta) / beta;
-    return a * a * envelope * envelope;
+    if (!light.first || !light.second || !light.coherent)
+        return (light.first + light.second) * .25 * envelope * envelope;
+    const double amplitude = std::cos(spacing * phase + light.phase / 2);
+    return amplitude * amplitude * envelope * envelope;
+}
+
+// Equal, in-phase slits. Width zero gives point sources. Lengths are in metres.
+inline double doubleSlit(double wavelength, double spacing, double angle, double width = 0) {
+    return slitIntensity(wavelength, spacing, angle, width, {});
 }
 } // namespace majorana::optics

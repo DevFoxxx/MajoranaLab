@@ -8,6 +8,7 @@ namespace majorana::em {
 // Vacuum constants in SI. The magnetic permeability follows from the wave speed.
 inline constexpr double pi = std::numbers::pi;
 inline constexpr double c = 299792458;
+inline constexpr double elementaryCharge = 1.602176634e-19; // C
 inline constexpr double epsilon0 = 8.8541878128e-12;
 inline constexpr double mu0 = 1 / (epsilon0 * c * c);
 inline constexpr double k = 1 / (4 * pi * epsilon0);

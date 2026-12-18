@@ -6,7 +6,7 @@
 namespace majorana::modern {
 using em::c;
 inline constexpr double electronMass = 9.1093837139e-31; // kg, CODATA 2022
-inline constexpr double electronVolt = 1.602176634e-19;  // J
+inline constexpr double electronVolt = em::elementaryCharge;  // J
 inline constexpr double planck = 6.62607015e-34;         // J s
 
 namespace detail {

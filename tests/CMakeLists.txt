@@ -26,6 +26,7 @@ majorana_add_test(test_Dynamics test_Dynamics.cpp)
 majorana_add_test(test_Labs test_Labs.cpp)
 majorana_add_test(test_Light test_Light.cpp)
 majorana_add_test(test_Modern test_Modern.cpp)
+majorana_add_test(test_Experiments test_Experiments.cpp)
 
 if(MAJORANA_BUILD_DEMOS)
     majorana_add_test(test_Playback test_Playback.cpp)
