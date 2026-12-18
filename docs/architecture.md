@@ -13,6 +13,7 @@
 
 * `core/` contains header-only physics. The public CMake interface target is `majorana_core`. No SFML, FTXUI, graphics context or test library is required by these headers.
 * `handbook/chapters/` contains lessons. Each stable ID has a summary, named formulas with units and derivations, a numerical example, references, related IDs and a path to an experiment. `TopicRegistry` owns the content for the lifetime of the reader. Both readers use the same registry and guides.
+* `Chapter::extra` marks the famous experiments collection in both readers. The graphical index filters the existing topic pointers and keeps the selection when a lab returns. Following a link to a regular lesson restores the full index. The terminal shortcut jumps to the first experiment. Chapter titles are searchable through the same registry.
 * `demos/CMakeLists.txt` registers pages with `majorana_demo` and generates `Pages.inc` from that list. Each source implements `run_<binary>(sf::RenderWindow&, std::string_view)` in `majorana_pages`. The graphical reader calls the entry point with the lesson ID. The small standalone launcher calls it with an empty ID. The paths in lessons are identifiers for dispatch. No command shell executes them.
 * `handbook/Reader.cpp` owns the graphical window. During an experiment the page handles events and drawing on that window. Esc unwinds the page to the existing selection, reading history and scroll offset. A window close event exits the application. SFML recreates the native surface when switching fullscreen mode. The former window size is restored on return. The reader refreshes during idle periods to handle X11 exposure after a move.
 * `demos/Layout.hpp` fits separate clipped views into the available pixels. Mechanics keeps the dedicated controls and analytics panels. The other labs share `Labs/Lab.hpp`, which stacks scene and readouts on tall displays. `Playback.hpp`, `Plot.hpp` and `GuideView.hpp` provide common time controls, scaled plots and parameter notes.
@@ -43,7 +44,7 @@ Save the example as `range.cpp` and run `c++ -std=c++20 -Icore range.cpp -o rang
 
 Run the commands in the [README](../README.md) from the root of the source tree. The GUI scripts accept a build directory as the first argument. They run separately from CTest so the physics suites can run without an X server.
 
-* `check_handbook.sh` enumerates lessons through the command line, checks their window titles and verifies the same window ID on entry and return. It also checks a search in portrait mode.
+* `check_handbook.sh` enumerates lessons through the command line, checks their window titles and verifies the same window ID on entry and return. It also checks a search in portrait mode, navigation within Extra and the return to the full index.
 * `check_window_resize.sh` runs every standalone demo at 1440×820, 720×1080, 640×360 and 1024×768. It sends playback, preset, guide and reset commands and verifies fullscreen and restored geometry.
 * Geometry checks cannot establish whether a plot is legible or a formula is correct. Inspect representative scenes, compare the readouts against the [model checks](models.md) and review any new derivation independently. Small windows scale the entire panel, which reduces text size.
 

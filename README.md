@@ -3,7 +3,7 @@
 [![C++](https://img.shields.io/badge/C++-20-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://isocpp.org/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-MajoranaLab pairs **37 lessons in nine chapters** with **17 interactive physics labs**. Read a derivation, change an initial condition, and compare the prediction with a measurement in the same window. The numerical models are also available as a header-only C++20 library.
+MajoranaLab pairs **41 lessons** across nine chapters and an **Extra** collection with **21 interactive physics labs**. Read a derivation, change an initial condition, and compare the prediction with a measurement in the same window. The numerical models are also available as a header-only C++20 library.
 
 ![Handbook with a chapter index and a lesson on the Schrödinger equation](img1.png)
 
@@ -39,6 +39,8 @@ After editing a source file, repeat the build and test commands. In the configur
 ```sh
 ./build/handbook/majorana-handbook list
 ./build/handbook/majorana-handbook search entropy
+./build/handbook/majorana-handbook search extra
+./build/handbook/majorana-handbook show young
 ./build/handbook/majorana-handbook show superposition
 ./build/handbook/majorana-handbook --terminal show projectile_motion
 ```
@@ -48,7 +50,8 @@ The graphical reader starts when graphics are built and `DISPLAY` is set. Use `-
 | In the graphical reader | Action |
 | --- | --- |
 | Click a lesson or select with ↑ ↓ and press Enter | Read the lesson |
-| / | Search by ID, title or summary |
+| / | Search by chapter, lesson ID, title or summary |
+| X or **Extra** | Focus the index on famous experiments. Press X again to return to all lessons. |
 | Wheel, ↑ ↓, Page Up/Down, Home/End | Scroll the active pane |
 | ← → | Move between lessons |
 | D or **Open lab** | Open the experiment for the current topic |
@@ -102,6 +105,19 @@ Each row describes an implemented teaching model. Several lessons share the same
 | Schrödinger evolution | `schrodinger_demo` | Arrows set mode and well width. W changes occupation, A changes relative phase and G refines the grid. |
 
 ![Superposition of two well modes with exact and numerical solutions](img4.png)
+
+### Extra · Famous experiments
+
+Press **X** in the handbook index to reach the collection. Select a lesson and press **D** to open its lab. Use **F1** for the parameter guide and a short experiment. The terminal index also supports **X**. With graphics disabled, all four lessons remain readable.
+
+| Experiment and lesson ID | Under `build/demos/Labs/` | Try it |
+| --- | --- | --- |
+| Young's double slit · `young` | `young_demo` | Open or close either slit with 1 and 2. Press F four times to turn the bright centre dark, then C to remove coherence. ← → change wavelength, ↑ ↓ separation, W/S width and L screen distance. |
+| Foucault's pendulum · `foucault` | `foucault_demo` | Switch between the rotating swing axis and the moving bob with T. ← → change latitude, ↑ ↓ length and A the initial offset. Use F2 to compare Paris, the equator and 45° S. |
+| Rutherford's gold foil · `rutherford` | `rutherford_demo` | Use ← → for the signed impact parameter, ↑ ↓ for incident energy and Z for the target element. Pause and press C to examine the closest approach. |
+| Stern–Gerlach spin filters · `stern_gerlach` | `stern_gerlach_demo` | Rotate the intermediate analyser with ← →. M passes both measured paths, selects one or bypasses the analyser. ↑ ↓ change the rate and C clears the counts. Compare the bars with the white prediction marks. |
+
+![Young's double slit with wavefronts, the on-axis amplitude sum and the screen profile](img5.png)
 
 ## Build options and tests
 
